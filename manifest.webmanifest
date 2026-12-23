@@ -10,10 +10,10 @@
   "background_color": "#F8F5EF",
   "theme_color": "#F8F5EF",
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
-    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+    { "src": "icons/moeda-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/moeda-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/moeda-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/moeda.svg", "sizes": "any", "type": "image/svg+xml" }
   ],
   "shortcuts": [
     { "name": "Lançar gasto", "url": "./?novo=1#hoje" }
