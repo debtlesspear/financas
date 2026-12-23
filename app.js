@@ -1,11 +1,11 @@
-import { SCENE } from './scene.js';
+import { SCENES } from './scene.js';
 import {
   cyclePeriod, CAT_NAMES, natOf, setCats, resolveCat, catIcon, DEFAULT_CATS, OUTROS, norm, mkey, brl, brlS, brlK, parseBRL, r2, iso, parseISO, ym, ymAdd, ymLabel,
   dmLabel, daysIn, fatKeyFor, categorize, counts, shareOf, splitOf, setEu, byMonthCat, normal, parcelSeries,
   parcelProjection, recorrentes, fatTotal, forecast, matchRows,
 } from './engine.js';
 
-const VERSION = '2.8.1';
+const VERSION = '2.9.0';
 const KEY = 'financas.v1';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -71,7 +71,17 @@ const TONES = {
   mint: ['#DDF2EC', '#9DD7C6', '#25624F'], sand: ['#F1E9DC', '#D7C4A4', '#6B5532'],
 };
 const catTone = (c) => (c === 'Receita' ? 'mint' : PAL[Math.max(0, CAT_NAMES.indexOf(c)) % PAL.length]);
-const perTone = (p) => { const i = pessoas().indexOf(p); return PAL[(i < 0 ? 7 : i) % PAL.length]; };
+const perTone = (p) => {
+  const tom = S.cfg.tom || (S.cfg.tom = {});
+  if (!tom[p]) { const i = pessoas().indexOf(p); if (i < 0) return 'sand'; tom[p] = PAL[i % PAL.length]; }
+  return tom[p];
+};
+// Bolinha da pessoa: foto (se tiver) dentro da moldura escolhida, senão as iniciais.
+function avHtml(p, ab, tag = 'span', attrs = '') {
+  const foto = (S.cfg.fotos || {})[p], fr = 'fr-' + (S.cfg.moldura || 'circulo');
+  const inner = foto ? `<img src="${esc(foto)}" alt="">` : esc((ab || abbrs())[p] || p.slice(0, 2));
+  return `<${tag} class="av ${fr}${foto ? ' ph' : ''} t-${perTone(p)}" ${attrs}>${inner}</${tag}>`;
+}
 function abbrs() {
   const ps = pessoas(), out = {};
   for (const p of ps) {
@@ -143,15 +153,48 @@ function aplicaTema() {
 }
 function go(t, sub = '') {
   tab = t;
-  if (t === 'mais') mPane = sub;
-  $$('#tabs [data-t]').forEach((b) => b.setAttribute('aria-selected', b.dataset.t === t));
+  if (t === 'mais') mPane = sub || '';
+  marcaAbas();
   $$('.tab').forEach((s) => { s.hidden = s.id !== 't-' + t; });
   entra($('#t-' + t));
   render();
   window.scrollTo({ top: 0, behavior: 'auto' });
   history.replaceState(null, '', '#' + t + (t === 'mais' && mPane ? '/' + mPane : ''));
 }
-$$('#tabs [data-t]').forEach((b) => b.addEventListener('click', () => go(b.dataset.t)));
+const ICO = {
+  hoje: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  mais: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
+  fatura: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/>',
+  rateio: '<circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2.5 19c.6-3.2 2.9-5 5.5-5s4.9 1.8 5.5 5M13.5 15.2c.9-.8 2.1-1.2 3.5-1.2 2.3 0 4 1.5 4.5 5"/>',
+  orc: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8"/>',
+  prev: '<path d="M3 17l5-5 4 3 7-8"/><path d="M15 7h4v4"/>',
+  parc: '<path d="M3 8l9-4 9 4v8l-9 4-9-4z"/><path d="M3 8l9 4 9-4M12 12v8"/>',
+  ass: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M10 9l4 2-4 2z"/>',
+  cart: '<rect x="3" y="5" width="18" height="14" rx="2"/><rect x="6" y="9" width="4" height="3" rx=".5"/><path d="M6 15h5"/>',
+  cat: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="7.5" r="1.3"/>',
+  look: '<path d="M5 19c0-8 6-14 14-14 0 8-6 14-14 14z"/><path d="M5 19l7-7"/>',
+  aj: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+};
+const ABAS = { hoje: 'Meu mês', fatura: 'Fatura', rateio: 'Dividir', mais: 'Mais', orc: 'Orçamento', prev: 'Previsão', parc: 'Parcelas', ass: 'Assinaturas', cart: 'Cartões', cat: 'Categorias', look: 'Visual', aj: 'Ajustes' };
+const PRINC = ['hoje', 'fatura', 'rateio', 'mais'];
+const abasOn = () => { const a = (S.cfg.abas || ['hoje', 'mais', 'fatura', 'rateio']).filter((k) => ABAS[k]); if (!a.includes('mais')) a.push('mais'); return a; };
+const svgIco = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICO[k]}</svg>`;
+function montaAbas() {
+  const a = abasOn(), half = Math.ceil(a.length / 2);
+  const b = (k) => `<button type="button" data-tk="${k}">${svgIco(k)}${ABAS[k]}</button>`;
+  $('#tabs').innerHTML = a.slice(0, half).map(b).join('') + '<button type="button" class="plus" data-add aria-label="Lançar gasto"><span>+</span></button>' + a.slice(half).map(b).join('');
+  marcaAbas();
+}
+function marcaAbas() {
+  const a = abasOn();
+  const sel = tab === 'mais' ? (mPane && a.includes(mPane) ? mPane : 'mais') : tab;
+  $$('#tabs [data-tk]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tk === sel));
+}
+$('#tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-tk]'); if (!b) return;
+  const k = b.dataset.tk;
+  if (PRINC.includes(k)) go(k, k === 'mais' ? '' : undefined); else go('mais', k);
+});
 document.addEventListener('click', (e) => {
   if (e.target.closest('[data-add]')) { openAdd(null); return; }
   const c = e.target.closest('[data-close]');
@@ -170,7 +213,6 @@ function render() {
 
 /* ================= HOJE ================= */
 let hMes = ym(todayStr()), hCat = '';
-$('#h-art').innerHTML = SCENE;
 // Deslizar o dedo na cena troca o mês.
 {
   let x0 = null, y0 = 0;
@@ -218,7 +260,13 @@ $('#h-alert').addEventListener('click', (e) => {
   if (b.dataset.bk === 'agora') { fazerBackup(); return; }
   S.cfg.backupAdiado = iso(new Date(Date.now() + 7 * 864e5)); save(); rHoje(); flash('Combinado: lembro de novo em 7 dias.');
 });
+function pintaCena() {
+  const id = SCENES[S.cfg.cena] ? S.cfg.cena : 'lago';
+  $('#h-scene').classList.toggle('sc-night', SCENES[id].mood === 'night');
+  if (pintaCena.id !== id) { $('#h-art').innerHTML = SCENES[id].svg('h'); pintaCena.id = id; }
+}
 function rHoje() {
+  pintaCena();
   const cur = ym(todayStr());
   $('#h-mes').textContent = cap(ymLabel(hMes, true)).replace(` de ${cur.slice(0, 4)}`, '');
   $('#h-next').disabled = hMes >= cur;
@@ -754,7 +802,7 @@ function rRateio() {
     const isEu = p === eu();
     const lin = o.itens.map(({ t, v }) => `<tr><td>${dmLabel(t.data)}</td><td>${esc(itemTxt(t))}${t.parc ? ` <small>${esc(t.parc)}</small>` : ''}${t.quem.length > 1 ? ` <small>· ${t.div ? 'valor combinado' : `÷${t.quem.length}`}</small>` : ''}</td><td>${brl(v)}</td></tr>`).join('');
     return `<article class="pcard t-${perTone(p)}${pagos[p] && !isEu ? ' pago' : ''}" data-p="${esc(p)}">`
-      + `<header><span class="av">${esc(ab[p] || p.slice(0, 2))}</span><div><b>${esc(p)}${isEu ? ' (você)' : ''}</b><small>${o.itens.length} ${o.itens.length === 1 ? 'compra' : 'compras'}${pagos[p] && !isEu ? ' · pago' : ''}</small></div><span class="amt">${brl(o.v)}</span></header>`
+      + `<header>${avHtml(p, ab)}<div><b>${esc(p)}${isEu ? ' (você)' : ''}</b><small>${o.itens.length} ${o.itens.length === 1 ? 'compra' : 'compras'}${pagos[p] && !isEu ? ' · pago' : ''}</small></div><span class="amt">${brl(o.v)}</span></header>`
       + `<details><summary>Ver as compras</summary><table class="mini"><tbody>${lin}</tbody></table></details>`
       + (isEu ? '' : `<div class="acts"><button class="act wa" type="button" data-act="wa">WhatsApp</button><button class="act" type="button" data-act="img">Imagem</button><button class="act" type="button" data-act="copy">Copiar</button>`
         + `<label class="chk"><input type="checkbox" data-act="pago" ${pagos[p] ? 'checked' : ''}> Pago</label></div>`)
@@ -836,9 +884,9 @@ function rMais() {
   if ((rMais._p ?? null) !== mPane) entra($('#t-mais'));
   rMais._p = mPane;
   $('#m-menu').hidden = !!mPane;
-  for (const p of ['orc', 'prev', 'parc', 'ass', 'cart', 'cat', 'aj']) $('#p-' + p).hidden = mPane !== p;
+  for (const p of ['orc', 'prev', 'parc', 'ass', 'cart', 'cat', 'look', 'aj']) $('#p-' + p).hidden = mPane !== p;
   $('#a-ver').textContent = `Finanças ${VERSION} · dados só neste aparelho`;
-  if (mPane) ({ orc: rOrc, prev: rPrev, parc: rParc, ass: rAss, cart: rAjustes, cat: rCats, aj: rAjustes })[mPane]?.();
+  if (mPane) ({ orc: rOrc, prev: rPrev, parc: rParc, ass: rAss, cart: rAjustes, cat: rCats, look: rLook, aj: rAjustes })[mPane]?.();
 }
 function barRows(el, rows) {
   const m = Math.max(1, ...rows.map((r) => Math.abs(r.v)));
@@ -1024,15 +1072,56 @@ function rAss() {
 
 /* ---------- ajustes ---------- */
 $('#a-tema').addEventListener('change', (e) => { S.cfg.tema = e.target.value; save(); aplicaTema(); });
-function rAjustes() {
+function rLook() {
   const tm = $(`#a-tema input[value="${S.cfg.tema || 'auto'}"]`); if (tm) tm.checked = true;
+  const cena = SCENES[S.cfg.cena] ? S.cfg.cena : 'lago';
+  if (rLook.cena !== cena || !$('#l-cenas').children.length) {
+    $('#l-cenas').innerHTML = Object.entries(SCENES).map(([k, c]) => `<button type="button" class="cena" data-cena="${k}" aria-pressed="${k === cena}"><div class="scene${c.mood === 'night' ? ' sc-night' : ''}"><div class="scene-art">${c.svg('m' + k)}</div></div><b>${c.nome}</b></button>`).join('');
+    rLook.cena = cena;
+  }
+  const a = abasOn(), todas = [...a, ...Object.keys(ABAS).filter((k) => !a.includes(k))];
+  $('#l-abas').innerHTML = todas.map((k) => {
+    const on = a.includes(k), i = a.indexOf(k);
+    return `<li class="${on ? '' : 'off'}">${svgIco(k)}<span>${k === 'look' ? 'Visual (Personalizar)' : ABAS[k]}</span>`
+      + (on ? `<button type="button" class="ico sm" data-aup="${k}" aria-label="Subir ${ABAS[k]}" ${i ? '' : 'disabled'}>↑</button>` : '<span></span>')
+      + `<input type="checkbox" class="sw" data-aba="${k}" ${on ? 'checked' : ''} ${k === 'mais' ? 'disabled' : ''} aria-label="${ABAS[k]} na barra"></li>`;
+  }).join('');
+  const m = $(`#l-mold input[value="${S.cfg.moldura || 'circulo'}"]`); if (m) m.checked = true;
+  const ps = pessoas().slice(0, 4);
+  $('#l-mold-prev').innerHTML = ps.map((p) => avHtml(p)).join('');
+}
+$('#l-cenas').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-cena]'); if (!b) return;
+  S.cfg.cena = b.dataset.cena; save();
+  $$('#l-cenas [data-cena]').forEach((x) => x.setAttribute('aria-pressed', x === b));
+  rLook.cena = S.cfg.cena;
+  flash(`Cena: ${SCENES[S.cfg.cena].nome}.`);
+});
+$('#l-abas').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-aup]'); if (!b) return;
+  const a = abasOn(), i = a.indexOf(b.dataset.aup); if (i > 0) { [a[i - 1], a[i]] = [a[i], a[i - 1]]; S.cfg.abas = a; save(); montaAbas(); rLook(); }
+});
+$('#l-abas').addEventListener('change', (e) => {
+  const c = e.target.closest('[data-aba]'); if (!c) return;
+  let a = abasOn(); const k = c.dataset.aba;
+  if (c.checked) { if (a.length >= 5) { c.checked = false; flash('Cabem até 5 abas. Desligue uma antes.', 'bad'); return; } a.push(k); }
+  else a = a.filter((x) => x !== k);
+  S.cfg.abas = a; save(); montaAbas(); rLook();
+});
+$('#l-mold').addEventListener('change', (e) => { S.cfg.moldura = e.target.value; save(); rLook(); });
+function rAjustes() {
   $('#a-eu').value = S.cfg.eu;
   $('#a-fech').value = S.cfg.fech || '';
   $('#a-venc').value = S.cfg.venc || '';
   $('#a-pix').value = S.cfg.pix || '';
   const ab = abbrs();
-  $('#a-pessoas').innerHTML = pessoas().map((p) => `<li><span class="av t-${perTone(p)}">${esc(ab[p] || p.slice(0, 2))}</span><b>${esc(p)}${p === S.cfg.eu ? ' (você)' : ''}</b>`
-    + (p === S.cfg.eu ? '<span></span><span></span>' : `<input inputmode="tel" autocomplete="off" placeholder="WhatsApp" data-fone="${esc(p)}" value="${esc(S.cfg.fones[p] || '')}" aria-label="WhatsApp de ${esc(p)}"><button class="x" type="button" data-rm="${esc(p)}" aria-label="Remover ${esc(p)}">×</button>`)
+  const fotos = S.cfg.fotos || {};
+  $('#a-pessoas').innerHTML = pessoas().map((p, i) => '<li>' + avHtml(p, ab, 'label', `aria-label="Foto de ${esc(p)}"`).replace(/<\/label>$/, `<input type="file" accept="image/*" data-foto="${esc(p)}" hidden></label>`)
+    + `<span class="nmcol"><b>${esc(p)}${p === S.cfg.eu ? ' (você)' : ''}</b>`
+    + (p === S.cfg.eu ? '' : `<input inputmode="tel" autocomplete="off" placeholder="WhatsApp (opcional)" data-fone="${esc(p)}" value="${esc(S.cfg.fones[p] || '')}" aria-label="WhatsApp de ${esc(p)}">`)
+    + (fotos[p] ? `<button type="button" class="ql sm" data-semfoto="${esc(p)}">tirar foto</button>` : '') + '</span>'
+    + `<button type="button" class="ico sm" data-pup="${i}" aria-label="Subir ${esc(p)}" ${i ? '' : 'disabled'}>↑</button>`
+    + (p === S.cfg.eu ? '<span></span>' : `<button class="x" type="button" data-rm="${esc(p)}" aria-label="Remover ${esc(p)}">×</button>`)
     + '</li>').join('') || '<li class="mut">Ninguém ainda.</li>';
   const fv = S.cfg.favCartoes || [];
   const cs = cardsSorted().sort(([a], [b]) => (fv.indexOf(a) + 1 || 99) - (fv.indexOf(b) + 1 || 99));
@@ -1048,13 +1137,37 @@ function rAjustes() {
   $('#a-bk-src').textContent = S.cfg.backupEm ? `Último backup: ${dmLabel(S.cfg.backupEm)}. ${S.tx.length} lançamentos guardados aqui.` : `Nenhum backup ainda. ${S.tx.length} lançamentos guardados aqui.`;
 }
 $('#a-pessoas').addEventListener('click', (e) => {
+  const up = e.target.closest('[data-pup]');
+  if (up) { const l = pessoas(), i = +up.dataset.pup; if (i > 0) { [l[i - 1], l[i]] = [l[i], l[i - 1]]; S.cfg.pessoas = l; save(); rAjustes(); } return; }
+  const sf = e.target.closest('[data-semfoto]');
+  if (sf) { const p = sf.dataset.semfoto, f = S.cfg.fotos[p]; delete S.cfg.fotos[p]; save(); rAjustes(); flash(`Foto de ${p} tirada.`, 'ok', () => { S.cfg.fotos[p] = f; save(); rAjustes(); }); return; }
   const b = e.target.closest('[data-rm]');
   if (!b) return;
   const p = b.dataset.rm;
   S.cfg.pessoas = S.cfg.pessoas.filter((x) => x !== p); save(); rAjustes();
   flash(`${p} saiu da lista. As compras dela continuam.`, 'ok', () => { S.cfg.pessoas.push(p); save(); rAjustes(); });
 });
-$('#a-pessoas').addEventListener('change', (e) => {
+// Foto: recorta no centro, 192 px, JPEG leve. Fica só no aparelho.
+function lerFoto(file) {
+  return new Promise((ok, no) => {
+    const u = URL.createObjectURL(file), im = new Image();
+    im.onload = () => {
+      const n = 192, w = im.naturalWidth, h = im.naturalHeight, q = Math.min(w, h), c = document.createElement('canvas');
+      c.width = c.height = n; c.getContext('2d').drawImage(im, (w - q) / 2, (h - q) / 2, q, q, 0, 0, n, n);
+      URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', 0.82));
+    };
+    im.onerror = () => { URL.revokeObjectURL(u); no(new Error('foto')); };
+    im.src = u;
+  });
+}
+$('#a-pessoas').addEventListener('change', async (e) => {
+  const fi = e.target.closest('[data-foto]');
+  if (fi) {
+    const f = fi.files?.[0]; if (!f) return;
+    try { (S.cfg.fotos || (S.cfg.fotos = {}))[fi.dataset.foto] = await lerFoto(f); save(); rAjustes(); flash(`Foto de ${fi.dataset.foto} salva.`); }
+    catch { flash('Não consegui abrir essa imagem.', 'bad'); }
+    return;
+  }
   const i = e.target.closest('[data-fone]');
   if (!i) return;
   const d = i.value.replace(/\D/g, '');
@@ -1078,7 +1191,7 @@ function rCats() {
   for (const t of S.tx) uso[t.cat] = (uso[t.cat] || 0) + 1;
   $('#a-cats').innerHTML = S.cfg.cats.map((c, i) => {
     const fixa = c.n === OUTROS;
-    return `<li data-i="${i}"><input class="emo" value="${esc(c.ic)}" maxlength="4" aria-label="Emoji de ${esc(c.n)}" data-ic>`
+    return `<li data-i="${i}"><button type="button" class="emo" aria-label="Trocar ícone de ${esc(c.n)}" data-ic>${esc(c.ic)}</button>`
       + (fixa ? `<span class="nm">${esc(c.n)}<small>fica sempre: recebe o que não tem categoria</small></span>`
         : `<input class="nm" value="${esc(c.n)}" maxlength="22" aria-label="Nome da categoria" data-nm>`)
       + `<small class="uso">${uso[c.n] || 0}</small>`
@@ -1108,9 +1221,25 @@ $('#a-cats').addEventListener('change', (e) => {
     save(); setCats(S.cfg.cats, S.cfg.catAlias); flash(`"${de}" agora é "${novo}".`, 'ok'); rCats();
   }
 });
+const EMOS = '🛒 🍽️ ☕ 🍕 🍔 🥖 🍺 🍷 🧁 🚗 ⛽ 🚕 🚌 ✈️ 🏠 💡 💧 📶 🔥 🧺 💊 🩺 🦷 🏋️ 🧘 🎉 🎬 🎮 🎵 📚 🎁 🛍️ 👕 👟 💄 ✂️ 🐶 🐱 👶 🎓 💼 💻 📱 🔧 🌱 🌳 🏕️ 🏖️ 🛶 💰 🏦 🧾 📦 🏷️ ❤️ ⭐'.split(' ');
+let emoI = -1;
+function abreEmo(i) {
+  emoI = i; const c = S.cfg.cats[i];
+  $('#emo-t').textContent = `Ícone de ${c.n}`;
+  $('#emo-g').innerHTML = EMOS.map((e) => `<button type="button" data-e="${e}" aria-pressed="${e === c.ic}">${e}</button>`).join('');
+  $('#emo-in').value = '';
+  $('#d-emo').hidden = false;
+}
+function poeEmo(e) {
+  const c = S.cfg.cats[emoI]; if (!c || !e) return;
+  c.ic = e; save(); setCats(S.cfg.cats, S.cfg.catAlias); $('#d-emo').hidden = true; rCats(); flash(`${c.n} agora é ${e}`);
+}
+$('#emo-g').addEventListener('click', (e) => { const b = e.target.closest('[data-e]'); if (b) poeEmo(b.dataset.e); });
+$('#emo-in').addEventListener('change', (e) => { const v = [...new Intl.Segmenter().segment(e.target.value.trim())][0]?.segment; if (v) poeEmo(v); });
 $('#a-cats').addEventListener('click', (e) => {
   const li = e.target.closest('li[data-i]'); if (!li) return;
   const i = +li.dataset.i; const cats = S.cfg.cats;
+  if (e.target.closest('[data-ic]')) { abreEmo(i); return; }
   if (e.target.closest('[data-up]') && i > 0) { [cats[i - 1], cats[i]] = [cats[i], cats[i - 1]]; save(); rCats(); return; }
   if (e.target.closest('[data-del]')) {
     const antes = JSON.stringify(S); const c = cats[i];
@@ -1229,6 +1358,7 @@ let rz;
 addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (tab === 'mais' && mPane === 'prev') rPrev(); }, 200); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $$('.dlg').forEach((d) => { d.hidden = true; }); });
 $$('.dlg').forEach((d) => d.addEventListener('click', (e) => { if (e.target === d) d.hidden = true; }));
+montaAbas();
 {
   const [t, sub] = location.hash.slice(1).split('/');
   go(['hoje', 'fatura', 'rateio', 'mais'].includes(t) ? t : 'hoje', t === 'mais' ? sub || '' : '');

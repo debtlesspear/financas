@@ -108,6 +108,7 @@
           <button type="button" data-m="ass"><span class="mi t-rose">📺</span><span><b>Assinaturas</b><small>o que dá para cancelar</small></span></button>
           <button type="button" data-m="cart"><span class="mi t-sky">💳</span><span><b>Cartões</b><small>nomes, de quem é cada um, quais aparecem no lançamento</small></span></button>
           <button type="button" data-m="cat"><span class="mi t-peach">🏷️</span><span><b>Categorias</b><small>renomear, criar, apagar</small></span></button>
+          <button type="button" data-m="look"><span class="mi t-mint">🌿</span><span><b>Personalizar</b><small>cena da tela inicial, tema, abas e molduras</small></span></button>
           <button type="button" data-m="aj"><span class="mi t-sage">⚙️</span><span><b>Ajustes</b><small>você, pessoas, Pix e backup</small></span></button>
         </nav>
         <div class="src center" id="a-ver"></div>
@@ -216,6 +217,38 @@
           <ul class="list" id="a-regras"></ul>
         </div>
       </div>
+      <div class="pane" id="p-look" hidden>
+        <header class="top"><button class="ico" type="button" data-back aria-label="Voltar">‹</button><h1>Personalizar</h1></header>
+        <div class="card">
+          <h2 class="h">Cena da tela inicial</h2>
+          <div class="cenas" id="l-cenas"></div>
+        </div>
+        <div class="card">
+          <h2 class="h">Tema</h2>
+          <div class="seg" id="a-tema" role="radiogroup" aria-label="Tema">
+            <label><input type="radio" name="a-tema" value="auto"><span>Automático</span></label>
+            <label><input type="radio" name="a-tema" value="claro"><span>Claro</span></label>
+            <label><input type="radio" name="a-tema" value="escuro"><span>Escuro</span></label>
+          </div>
+          <p class="lead" style="margin:10px 0 0">Automático acompanha o iPhone.</p>
+        </div>
+        <div class="card">
+          <h2 class="h">Abas da barra</h2>
+          <p class="lead">Ligue as que quiser (até 5) e use ↑ para mudar a ordem. "Mais" fica sempre: é por onde se chega ao resto.</p>
+          <ul class="abaslist" id="l-abas"></ul>
+        </div>
+        <div class="card">
+          <h2 class="h">Moldura das fotos</h2>
+          <div class="seg" id="l-mold" role="radiogroup" aria-label="Moldura">
+            <label><input type="radio" name="l-mold" value="circulo"><span>Círculo</span></label>
+            <label><input type="radio" name="l-mold" value="folha"><span>Folha</span></label>
+            <label><input type="radio" name="l-mold" value="polaroid"><span>Polaroid</span></label>
+          </div>
+          <div class="moldprev" id="l-mold-prev"></div>
+          <p class="lead" style="margin:10px 0 0">As fotos você põe em Mais › Ajustes › Pessoas.</p>
+        </div>
+      </div>
+
       <div class="pane" id="p-aj" hidden>
         <header class="top"><button class="ico" type="button" data-back aria-label="Voltar">‹</button><h1>Ajustes</h1></header>
         <div class="card">
@@ -231,17 +264,8 @@
           </form>
         </div>
         <div class="card">
-          <h2 class="h">Aparência</h2>
-          <div class="seg" id="a-tema" role="radiogroup" aria-label="Tema">
-            <label><input type="radio" name="a-tema" value="auto"><span>Automático</span></label>
-            <label><input type="radio" name="a-tema" value="claro"><span>Claro</span></label>
-            <label><input type="radio" name="a-tema" value="escuro"><span>Escuro</span></label>
-          </div>
-          <p class="lead" style="margin:10px 0 0">Automático acompanha o iPhone.</p>
-        </div>
-        <div class="card">
           <h2 class="h">Pessoas</h2>
-          <p class="lead">Quem divide compras com você. O WhatsApp é opcional: com ele, o resumo já abre na conversa da pessoa.</p>
+          <p class="lead">Quem divide compras com você. Toque na bolinha para pôr uma foto; ↑ muda a ordem. O WhatsApp é opcional.</p>
           <ul class="people" id="a-pessoas"></ul>
           <form id="a-pes-f" class="form inline">
             <label>Pessoa nova<input id="a-pes" autocomplete="off" placeholder="nome"></label>
@@ -266,13 +290,16 @@
   </main>
 </div>
 
-<nav class="tabs" id="tabs" aria-label="Abas">
-  <button type="button" data-t="hoje"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Meu mês</button>
-  <button type="button" data-t="mais"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>Mais</button>
-  <button type="button" class="plus" data-add aria-label="Lançar gasto"><span>+</span></button>
-  <button type="button" data-t="fatura"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg>Fatura</button>
-  <button type="button" data-t="rateio"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2.5 19c.6-3.2 2.9-5 5.5-5s4.9 1.8 5.5 5M13.5 15.2c.9-.8 2.1-1.2 3.5-1.2 2.3 0 4 1.5 4.5 5"/></svg>Dividir</button>
-</nav>
+<nav class="tabs" id="tabs" aria-label="Abas"></nav>
+
+<!-- Escolher ícone de categoria -->
+<div class="dlg" id="d-emo" hidden role="dialog" aria-modal="true" aria-label="Escolher ícone">
+  <div class="sheet">
+    <div class="sheet-h"><h2 id="emo-t">Ícone</h2><button class="ico" type="button" data-close aria-label="Fechar">×</button></div>
+    <div class="emogrid" id="emo-g"></div>
+    <label class="emo-own">Ou digite qualquer emoji<input id="emo-in" maxlength="8" autocomplete="off" enterkeyhint="done"></label>
+  </div>
+</div>
 
 <!-- Lançar rápido -->
 <div class="dlg" id="d-add" hidden role="dialog" aria-modal="true" aria-label="Lançar gasto">
