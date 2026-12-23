@@ -1,10 +1,11 @@
+import { SCENE } from './scene.js';
 import {
   cyclePeriod, CAT_NAMES, natOf, setCats, resolveCat, catIcon, DEFAULT_CATS, OUTROS, norm, mkey, brl, brlS, brlK, parseBRL, r2, iso, parseISO, ym, ymAdd, ymLabel,
   dmLabel, daysIn, fatKeyFor, categorize, counts, shareOf, splitOf, setEu, byMonthCat, normal, parcelSeries,
   parcelProjection, recorrentes, fatTotal, forecast, matchRows,
 } from './engine.js';
 
-const VERSION = '2.7.3';
+const VERSION = '2.8.0';
 const KEY = 'financas.v1';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -115,11 +116,37 @@ function chipsPessoas(sel, { full = true, lg = false, extra = [] } = {}) {
 
 /* ---------- navegação ---------- */
 let tab = 'hoje', mPane = '';
+// Entrada suave de uma tela (só ao trocar de tela, não a cada atualização).
+function entra(el) {
+  if (!el) return;
+  el.classList.remove('enter'); void el.offsetWidth; el.classList.add('enter');
+  clearTimeout(el._en); el._en = setTimeout(() => el.classList.remove('enter'), 900);
+}
+// Número que desliza até o valor novo.
+function contaAte(el, v) {
+  const de = el._v ?? v; el._v = v;
+  if (de === v || matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = brl(v); return; }
+  const t0 = performance.now(), dur = 520;
+  cancelAnimationFrame(el._raf);
+  const step = (t) => {
+    const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+    el.textContent = brl(Math.round((de + (v - de) * e) * 100) / 100);
+    if (p < 1) el._raf = requestAnimationFrame(step);
+  };
+  el._raf = requestAnimationFrame(step);
+}
+// Tema: automático (segue o iPhone), claro ou escuro.
+function aplicaTema() {
+  const t = S.cfg.tema || 'auto', root = document.documentElement;
+  if (t === 'auto') delete root.dataset.theme; else root.dataset.theme = t === 'claro' ? 'light' : 'dark';
+  $$('meta[name=theme-color]').forEach((m) => { m.content = t === 'auto' ? (m.media.includes('dark') ? '#191D1A' : '#F8F5EF') : (t === 'claro' ? '#F8F5EF' : '#191D1A'); });
+}
 function go(t, sub = '') {
   tab = t;
   if (t === 'mais') mPane = sub;
   $$('#tabs [data-t]').forEach((b) => b.setAttribute('aria-selected', b.dataset.t === t));
   $$('.tab').forEach((s) => { s.hidden = s.id !== 't-' + t; });
+  entra($('#t-' + t));
   render();
   window.scrollTo({ top: 0, behavior: 'auto' });
   history.replaceState(null, '', '#' + t + (t === 'mais' && mPane ? '/' + mPane : ''));
@@ -136,12 +163,26 @@ document.addEventListener('click', (e) => {
   if (g) go(g.dataset.go);
 });
 function render() {
+  aplicaTema();
   setEu(S.cfg.eu); setCats(S.cfg.cats, S.cfg.catAlias);
   ({ hoje: rHoje, fatura: rFatura, rateio: rRateio, mais: rMais })[tab]();
 }
 
 /* ================= HOJE ================= */
 let hMes = ym(todayStr()), hCat = '';
+$('#h-art').innerHTML = SCENE;
+// Deslizar o dedo na cena troca o mês.
+{
+  let x0 = null, y0 = 0;
+  const sc = $('#h-scene');
+  sc.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+  sc.addEventListener('touchend', (e) => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
+    if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx)) return;
+    const b = $(dx > 0 ? '#h-prev' : '#h-next'); if (!b.disabled) { b.click(); entra($('#h-list')); }
+  });
+}
 $('#h-prev').addEventListener('click', () => { hMes = ymAdd(hMes, -1); hCat = ''; rHoje(); });
 $('#h-next').addEventListener('click', () => { hMes = ymAdd(hMes, 1); hCat = ''; rHoje(); });
 $('#h-q').addEventListener('input', () => rHoje());
@@ -186,7 +227,7 @@ function rHoje() {
   const gastos = rows.filter((t) => counts(t));
   const parte = (t) => (t.quem?.length ? shareOf(t, eu()) : t.valor);
   const tot = sum(gastos, parte);
-  $('#h-tot').textContent = brl(tot);
+  contaAte($('#h-tot'), tot);
   const hoje = gastos.filter((t) => t.data === todayStr());
   $('#h-s').textContent = (hMes === cur ? `${brl(sum(hoje, parte))} hoje · ` : '') + `${gastos.length} ${gastos.length === 1 ? 'gasto' : 'gastos'} no mês, a sua parte`;
   const bc = {};
@@ -792,6 +833,8 @@ async function resumoImg(p, o, k) {
 
 /* ================= MAIS ================= */
 function rMais() {
+  if ((rMais._p ?? null) !== mPane) entra($('#t-mais'));
+  rMais._p = mPane;
   $('#m-menu').hidden = !!mPane;
   for (const p of ['orc', 'prev', 'parc', 'ass', 'cart', 'cat', 'aj']) $('#p-' + p).hidden = mPane !== p;
   $('#a-ver').textContent = `Finanças ${VERSION} · dados só neste aparelho`;
@@ -980,7 +1023,9 @@ function rAss() {
 }
 
 /* ---------- ajustes ---------- */
+$('#a-tema').addEventListener('change', (e) => { S.cfg.tema = e.target.value; save(); aplicaTema(); });
 function rAjustes() {
+  const tm = $(`#a-tema input[value="${S.cfg.tema || 'auto'}"]`); if (tm) tm.checked = true;
   $('#a-eu').value = S.cfg.eu;
   $('#a-fech').value = S.cfg.fech || '';
   $('#a-venc').value = S.cfg.venc || '';
