@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Finanças</title>
+<meta name="theme-color" content="#F8F5EF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#191D1A" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Lance seus gastos em segundos e divida a fatura do cartão com quem participou. Os dados ficam só no aparelho.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Finanças">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" href="fonts/fraunces-latin-full-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="toast" id="flash" role="status" hidden></div>
+
+  <main>
+    <!-- HOJE: o dia a dia -->
+    <section class="tab" id="t-hoje" hidden>
+      <header class="top">
+        <button class="ico" type="button" id="h-prev" aria-label="Mês anterior">‹</button>
+        <h1 id="h-mes">Dezembro</h1>
+        <button class="ico" type="button" id="h-next" aria-label="Próximo mês">›</button>
+      </header>
+      <div class="hero">
+        <div class="l">Você gastou</div>
+        <div class="big" id="h-tot">R$ 0,00</div>
+        <div class="s" id="h-s"></div>
+      </div>
+      <div class="alert" id="h-alert" hidden></div>
+      <div class="quiet">
+        <button type="button" class="ql" id="h-catb" aria-expanded="false">Por categoria</button>
+        <button type="button" class="ql" id="h-qb" aria-expanded="false">Buscar</button>
+      </div>
+      <div class="catlist" id="h-leg" hidden></div>
+      <input class="search" id="h-q" type="search" placeholder="Buscar lançamento" aria-label="Buscar lançamento" hidden>
+      <div id="h-list"></div>
+    </section>
+
+    <!-- FATURA: fim do mês -->
+    <section class="tab" id="t-fatura" hidden>
+      <header class="top">
+        <h1>Fatura</h1>
+      </header>
+      <div class="row-top">
+        <select id="f-sel" aria-label="Fatura"></select>
+        <button class="btn pri" type="button" id="f-imp">Subir PDF</button>
+      </div>
+      <div class="card">
+        <div class="sumline"><span class="big2" id="f-tot">R$ 0,00</span><span class="s" id="f-tot-s"></span></div>
+        <div class="prog"><i id="f-prog-bar"></i></div>
+        <div class="s" id="f-prog"></div>
+        <div class="note" id="f-check" hidden></div>
+      </div>
+      <div class="chiprow" id="f-fil" role="group" aria-label="Filtrar compras"></div>
+      <p class="hint" id="f-hint">Toque nos nomes de quem participou. ✓ confirma como está.</p>
+      <button class="btn wide soft" type="button" id="f-all" hidden></button>
+      <div class="tbl" id="f-tbl"></div>
+      <p class="hint" id="f-pag"></p>
+      <button class="btn pri wide" type="button" id="f-go">Ver o rateio</button>
+    </section>
+
+    <!-- RATEIO -->
+    <section class="tab" id="t-rateio" hidden>
+      <header class="top">
+        <h1>Dividir</h1>
+      </header>
+      <div class="row-top"><select id="r-sel" aria-label="Fatura"></select></div>
+      <p class="lead">Quem te deve neste período: compras dos cartões e Pix que você dividiu.</p>
+      <div class="note" id="r-check" hidden></div>
+      <div class="hero left">
+        <div class="l">A receber</div>
+        <div class="big" id="r-k2">—</div>
+        <div class="s"><span id="r-k2s"></span> · total <span id="r-k1">—</span> · sua parte <span id="r-k3">—</span></div>
+      </div>
+      <div id="r-list"></div>
+      <details class="more"><summary>Como a conta é feita</summary>
+        <ul class="plain">
+          <li>Cada compra é dividida igual entre quem você marcou, a não ser que você defina valores diferentes nela.</li>
+          <li>O centavo que sobra numa divisão fica com você.</li>
+          <li>Estorno abate de quem estava na compra. IOF segue a compra de onde veio.</li>
+          <li>Juros, multa e anuidade ficam com você, até você mudar.</li>
+          <li>O pagamento da fatura anterior não entra no rateio.</li>
+        </ul>
+      </details>
+    </section>
+
+    <!-- MAIS -->
+    <section class="tab" id="t-mais" hidden>
+      <div id="m-menu">
+        <header class="top"><h1>Mais</h1></header>
+        <nav class="menu" aria-label="Mais opções">
+          <button type="button" data-m="orc"><span class="mi t-butter">🎯</span><span><b>Orçamento</b><small>limite por categoria</small></span></button>
+          <button type="button" data-m="prev"><span class="mi t-sky">📈</span><span><b>Previsão do saldo</b><small>como o mês deve fechar</small></span></button>
+          <button type="button" data-m="parc"><span class="mi t-lav">📦</span><span><b>Parcelas</b><small>o que ainda vem nas próximas faturas</small></span></button>
+          <button type="button" data-m="ass"><span class="mi t-rose">📺</span><span><b>Assinaturas</b><small>o que dá para cancelar</small></span></button>
+          <button type="button" data-m="cart"><span class="mi t-sky">💳</span><span><b>Cartões</b><small>nomes, de quem é cada um, quais aparecem no lançamento</small></span></button>
+          <button type="button" data-m="cat"><span class="mi t-peach">🏷️</span><span><b>Categorias</b><small>renomear, criar, apagar</small></span></button>
+          <button type="button" data-m="aj"><span class="mi t-sage">⚙️</span><span><b>Ajustes</b><small>você, pessoas, Pix e backup</small></span></button>
+        </nav>
+        <div class="src center" id="a-ver"></div>
+      </div>
+
+      <div class="pane" id="p-orc" hidden>
+        <header class="top"><button class="ico" type="button" data-back aria-label="Voltar">‹</button><h1>Orçamento</h1></header>
+        <div class="card">
+          <p class="lead" id="o-lead"></p>
+          <div id="o-list"></div>
+          <details class="more"><summary>Definir limites</summary>
+            <form id="o-form" class="form"></form>
+          </details>
+          <div class="src">Sua parte, pela data da compra.</div>
+        </div>
+      </div>
+
+      <div class="pane" id="p-prev" hidden>
+        <header class="top"><button class="ico" type="button" data-back aria-label="Voltar">‹</button><h1>Previsão</h1></header>
+        <div class="note" id="pv-alert" hidden></div>
+        <div class="card">
+          <h2 class="h">Saldo dia a dia <span class="chip">ESTIMADO</span></h2>
+          <div class="kpis">
+            <div class="kpi wide"><div class="l">Fecha o mês com</div><div class="v big" id="pv-fim">—</div><div class="s" id="pv-fim-s"></div></div>
+            <div class="kpi"><div class="l">Dia mais apertado</div><div class="v" id="pv-min">—</div><div class="s" id="pv-min-s"></div></div>
+          </div>
+          <div class="chart" id="pv-chart"></div>
+          <div class="tip" id="pv-tip" hidden></div>
+          <div class="legend"><span><i class="sw sw-dot"></i>hoje</span><span><i class="sw sw-dash"></i>previsto</span><span>Toque num dia para ver o que entra e sai.</span></div>
+          <details class="more"><summary>Como calculei</summary>
+            <ul class="plain" id="pv-how"></ul>
+          </details>
+        </div>
+        <div class="card">
+          <h2 class="h">Entradas e contas fixas</h2>
+          <p class="lead">O que cai e o que sai todo mês fora do cartão.</p>
+          <ul class="list" id="pv-rec"></ul>
+          <details class="more"><summary>Adicionar</summary>
+            <form id="pv-form" class="form">
+              <div class="form2">
+                <label>O que é<input id="rc-desc" autocomplete="off" placeholder="ex.: Salário, Aluguel" required></label>
+                <label>Valor (R$)<input id="rc-val" inputmode="decimal" autocomplete="off" required></label>
+              </div>
+              <div class="form2">
+                <label>Dia do mês<input id="rc-dia" inputmode="numeric" autocomplete="off" required></label>
+                <label>Tipo<select id="rc-tipo"><option value="in">Entrada</option><option value="out">Saída</option></select></label>
+              </div>
+              <button class="btn pri" type="submit">Adicionar</button>
+            </form>
+          </details>
+          <form id="pv-saldo-f" class="form inline">
+            <label>Saldo na conta hoje (R$)<input id="pv-saldo" inputmode="decimal" autocomplete="off" placeholder="opcional"></label>
+            <button class="btn" type="submit">Salvar</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="pane" id="p-parc" hidden>
+        <header class="top"><button class="ico" type="button" data-back aria-label="Voltar">‹</button><h1>Parcelas</h1></header>
+        <div class="card">
+          <p class="lead" id="pc-lead"></p>
+          <div class="cols" id="pc-chart"></div>
+          <div class="src">Mês do vencimento da fatura. Só o que já foi comprado.</div>
+        </div>
+        <div class="card"><ul class="list" id="pc-list"></ul></div>
+      </div>
+
+      <div class="pane" id="p-ass" hidden>
+        <header class="top"><button class="ico" type="button" data-back aria-label="Voltar">‹</button><h1>Assinaturas</h1></header>
+        <div class="card">
+          <p class="lead">Marque o que você cancelaria. A economia aparece embaixo.</p>
+          <div id="as-list"></div>
+          <div class="sum">
+            <div class="kpi"><div class="l">Libera por mês</div><div class="v pos" id="as-m">R$ 0,00</div></div>
+            <div class="kpi"><div class="l">Em 12 meses <span class="chip">PROJEÇÃO</span></div><div class="v pos" id="as-y">R$ 0,00</div></div>
+          </div>
+          <div class="src">Assinaturas, lazer e seguros que se repetem em pelo menos 2 faturas.</div>
+        </div>
+        <div class="card" id="as-exc-card" hidden>
+          <h2 class="h">Acima do seu normal</h2>
+          <p class="lead" id="as-exc-lead"></p>
+          <div class="bars" id="as-exc"></div>
+        </div>
+      </div>
+
+      <div class="pane" id="p-cart" hidden>
+        <header class="top"><button class="ico" type="button" data-back aria-label="Voltar">‹</button><h1>Cartões</h1></header>
+        <div class="card">
+          <p class="lead">O nome é o que aparece no lançamento. Os marcados com ★ aparecem lá; os outros só na fatura.</p>
+          <ul class="list" id="a-cartoes"></ul>
+        </div>
+      </div>
+      <div class="pane" id="p-cat" hidden>
+        <header class="top"><button class="ico" type="button" data-back aria-label="Voltar">‹</button><h1>Categorias</h1></header>
+        <div class="card">
+          <p class="lead">Toque no nome ou no emoji para mudar. Renomear leva junto todos os lançamentos; apagar manda eles para Outros.</p>
+          <ul class="catedit" id="a-cats"></ul>
+          <form id="a-cat-f" class="form inline">
+            <label>Categoria nova<input id="a-cat-n" autocomplete="off" maxlength="22" placeholder="ex.: Pets"></label>
+            <button class="btn" type="submit">Criar</button>
+          </form>
+        </div>
+        <div class="card">
+          <h2 class="h">Regras de categoria</h2>
+          <p class="lead">Quando você muda a categoria de uma compra, o app lembra para as próximas.</p>
+          <ul class="list" id="a-regras"></ul>
+        </div>
+      </div>
+      <div class="pane" id="p-aj" hidden>
+        <header class="top"><button class="ico" type="button" data-back aria-label="Voltar">‹</button><h1>Ajustes</h1></header>
+        <div class="card">
+          <h2 class="h">Você</h2>
+          <form id="a-eu-f" class="form">
+            <label>Seu nome<input id="a-eu" autocomplete="off" required></label>
+            <div class="form2">
+              <label>A fatura fecha dia<input id="a-fech" inputmode="numeric" autocomplete="off"></label>
+              <label>e vence dia<input id="a-venc" inputmode="numeric" autocomplete="off"></label>
+            </div>
+            <label>Sua chave Pix (vai no fim do resumo)<input id="a-pix" autocomplete="off" placeholder="opcional"></label>
+            <button class="btn pri" type="submit">Salvar</button>
+          </form>
+        </div>
+        <div class="card">
+          <h2 class="h">Pessoas</h2>
+          <p class="lead">Quem divide compras com você. O WhatsApp é opcional: com ele, o resumo já abre na conversa da pessoa.</p>
+          <ul class="people" id="a-pessoas"></ul>
+          <form id="a-pes-f" class="form inline">
+            <label>Pessoa nova<input id="a-pes" autocomplete="off" placeholder="nome"></label>
+            <button class="btn" type="submit">Adicionar</button>
+          </form>
+        </div>
+        <div class="card">
+          <h2 class="h">Backup</h2>
+          <p class="lead">Os dados ficam só neste aparelho. Guarde uma cópia de vez em quando.</p>
+          <div class="btns">
+            <button class="btn pri" type="button" id="a-exp">Exportar backup</button>
+            <label class="btn file">Importar backup<input type="file" id="a-imp" accept="application/json,.json" hidden></label>
+          </div>
+          <div class="src" id="a-bk-src"></div>
+          <details class="more danger"><summary>Apagar tudo</summary>
+            <p class="lead">Apaga lançamentos, faturas e ajustes deste aparelho. Não dá para desfazer sem um backup.</p>
+            <button class="btn bad" type="button" id="a-wipe">Apagar todos os dados</button>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<nav class="tabs" id="tabs" aria-label="Abas">
+  <button type="button" data-t="hoje"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Meu mês</button>
+  <button type="button" data-t="mais"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>Mais</button>
+  <button type="button" class="plus" data-add aria-label="Lançar gasto"><span>+</span></button>
+  <button type="button" data-t="fatura"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg>Fatura</button>
+  <button type="button" data-t="rateio"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2.5 19c.6-3.2 2.9-5 5.5-5s4.9 1.8 5.5 5M13.5 15.2c.9-.8 2.1-1.2 3.5-1.2 2.3 0 4 1.5 4.5 5"/></svg>Dividir</button>
+</nav>
+
+<!-- Lançar rápido -->
+<div class="dlg" id="d-add" hidden role="dialog" aria-modal="true" aria-label="Lançar gasto">
+  <form class="sheet" id="add-f" novalidate>
+    <div class="sheet-h">
+      <div class="seg mini" role="radiogroup" aria-label="Tipo">
+        <label><input type="radio" name="add-tipo" value="Compra" checked><span>Gasto</span></label>
+        <label><input type="radio" name="add-tipo" value="Receita"><span>Entrada</span></label>
+      </div>
+      <button class="ico" type="button" data-close aria-label="Fechar">×</button>
+    </div>
+    <label class="amount"><span>R$</span><input id="add-val" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-label="Valor"></label>
+    <input class="desc" id="add-desc" autocomplete="off" list="add-sug" placeholder="O que foi? (opcional)" aria-label="Descrição">
+    <datalist id="add-sug"></datalist>
+    <div class="cats" id="add-cats" role="group" aria-label="Categoria"></div>
+    <div class="chiprow" id="add-onde" role="group" aria-label="Pago com"></div>
+    <details class="opt" id="add-more">
+      <summary><span>Detalhes</span><small id="add-more-s"></small></summary>
+      <div class="optbody">
+        <div class="chiprow" id="add-dia" role="group" aria-label="Data"></div>
+        <label class="inl">Parcelas<select id="add-parc"></select></label>
+        <div class="who"><div class="wl">Dividir com</div><div class="chiprow" id="add-quem"></div><p class="each" id="add-each"></p></div>
+      </div>
+    </details>
+    <p class="msg" id="add-msg" role="status"></p>
+    <div class="sheet-f">
+      <button class="btn bad" type="button" id="add-del" hidden>Apagar</button>
+      <button class="btn pri big" type="submit" id="add-ok">Lançar</button>
+    </div>
+  </form>
+</div>
+
+<!-- Compra da fatura: pessoas e divisão -->
+<div class="dlg" id="d-row" hidden role="dialog" aria-modal="true" aria-labelledby="rw-t">
+  <form class="sheet" id="rw-f" novalidate>
+    <div class="sheet-h"><h2 id="rw-t">Compra</h2><button class="ico" type="button" data-close aria-label="Fechar">×</button></div>
+    <p class="info" id="rw-info"></p>
+    <div class="who"><div class="wl">Quem participou</div><div class="chiprow" id="rw-quem"></div></div>
+    <div class="seg mini" id="rw-modo" role="radiogroup" aria-label="Como dividir">
+      <label><input type="radio" name="rw-modo" value="igual" checked><span>Igual</span></label>
+      <label><input type="radio" name="rw-modo" value="valores"><span>Valores diferentes</span></label>
+    </div>
+    <div id="rw-div"></div>
+    <p class="each" id="rw-each"></p>
+    <div class="form2">
+      <label class="inl">Categoria<select id="rw-cat"></select></label>
+      <label class="inl">Observação<input id="rw-obs" autocomplete="off"></label>
+    </div>
+    <label class="chk"><input type="checkbox" id="rw-off"> Não contar esta compra</label>
+    <p class="msg" id="rw-msg" role="status"></p>
+    <div class="sheet-f">
+      <button class="btn" type="button" id="rw-edit" hidden>Editar valor e data</button>
+      <button class="btn pri big" type="submit">Salvar</button>
+    </div>
+  </form>
+</div>
+
+<!-- Importar PDF -->
+<div class="dlg" id="d-imp" hidden role="dialog" aria-modal="true" aria-labelledby="d-imp-t">
+  <div class="sheet">
+    <div class="sheet-h"><h2 id="d-imp-t">Subir fatura</h2><button class="ico" type="button" data-close aria-label="Fechar">×</button></div>
+    <div id="imp-step1">
+      <p class="lead">Escolha o PDF da fatura. Ele é lido aqui no celular e não vai para lugar nenhum.</p>
+      <label class="btn pri file wide">Escolher PDF<input type="file" id="imp-file" accept="application/pdf,.pdf" hidden></label>
+      <form id="imp-pw-f" class="form" hidden>
+        <label>Senha do PDF<input id="imp-pw" type="password" autocomplete="off" required></label>
+        <p class="src">A senha só abre o arquivo agora. O app não guarda.</p>
+        <button class="btn pri" type="submit">Abrir</button>
+      </form>
+    </div>
+    <div id="imp-step2" hidden>
+      <div class="kpis">
+        <div class="kpi"><div class="l">Vence em</div><div class="v" id="imp-venc">—</div></div>
+        <div class="kpi"><div class="l">Compras lidas</div><div class="v" id="imp-n">—</div></div>
+      </div>
+      <div class="note" id="imp-check"></div>
+      <div class="plan" id="imp-plan"></div>
+      <details class="more"><summary>Ver o que foi lido</summary><ul class="list" id="imp-list"></ul></details>
+    </div>
+    <p class="msg" id="imp-msg" role="status"></p>
+    <div class="sheet-f"><button class="btn pri big" type="button" id="imp-ok" hidden>Montar a tabela</button></div>
+  </div>
+</div>
+
+<!-- Cartão -->
+<div class="dlg" id="d-card" hidden role="dialog" aria-modal="true" aria-labelledby="d-card-t">
+  <form class="sheet form" id="cd-f">
+    <div class="sheet-h"><h2 id="d-card-t">Cartão</h2><button class="ico" type="button" data-close aria-label="Fechar">×</button></div>
+    <div class="form2">
+      <label>Final<input id="cd-fin" inputmode="numeric" maxlength="4" autocomplete="off" required></label>
+      <label>Nome<input id="cd-nome" autocomplete="off" maxlength="24" placeholder="ex.: Só meu, Casa"></label>
+    </div>
+    <div class="who"><div class="wl">As compras dele são de</div><div class="chiprow" id="cd-quem"></div></div>
+    <label class="chk"><input type="checkbox" id="cd-misto"> Misto: cada compra pode ser de alguém diferente</label>
+    <label class="chk"><input type="checkbox" id="cd-fav"> Aparece no lançamento rápido</label>
+    <label class="inl">Categoria fixa (opcional)<select id="cd-cat"></select></label>
+    <div class="sheet-f"><button class="btn bad" type="button" id="cd-del">Remover</button><button class="btn pri big" type="submit">Salvar</button></div>
+  </form>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
