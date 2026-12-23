@@ -4,7 +4,7 @@ import {
   parcelProjection, recorrentes, fatTotal, forecast, matchRows,
 } from './engine.js';
 
-const VERSION = '2.7.1';
+const VERSION = '2.7.2';
 const KEY = 'financas.v1';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];

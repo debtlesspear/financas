@@ -1,5 +1,5 @@
 // Guarda o app no aparelho para abrir sem internet. Os dados ficam no localStorage, não aqui.
-const CACHE = 'financas-2.7.1';
+const CACHE = 'financas-2.7.2';
 const FILES = [
   './', 'index.html', 'app.css', 'app.js', 'engine.js', 'parser.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
