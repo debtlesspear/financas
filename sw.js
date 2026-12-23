@@ -1,5 +1,5 @@
 // Guarda o app no aparelho para abrir sem internet. Os dados ficam no localStorage, não aqui.
-const CACHE = 'financas-2.8.0';
+const CACHE = 'financas-2.8.1';
 const FILES = [
   './', 'index.html', 'app.css', 'app.js', 'engine.js', 'parser.js', 'scene.js', 'manifest.webmanifest',
   'icons/moeda.svg', 'icons/moeda-192.png', 'icons/moeda-512.png', 'icons/moeda-180.png',
@@ -7,7 +7,7 @@ const FILES = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -24,7 +24,7 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   e.respondWith(
-    fetch(req).then((res) => {
+    fetch(req, { cache: 'no-cache' }).then((res) => {
       if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
       return res;
     }).catch(() => caches.match(req, { ignoreSearch: true }).then((r) => r || caches.match('index.html')))

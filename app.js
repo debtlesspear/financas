@@ -5,7 +5,7 @@ import {
   parcelProjection, recorrentes, fatTotal, forecast, matchRows,
 } from './engine.js';
 
-const VERSION = '2.8.0';
+const VERSION = '2.8.1';
 const KEY = 'financas.v1';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -1234,5 +1234,13 @@ $$('.dlg').forEach((d) => d.addEventListener('click', (e) => { if (e.target === 
   go(['hoje', 'fatura', 'rateio', 'mais'].includes(t) ? t : 'hoje', t === 'mais' ? sub || '' : '');
 }
 if (new URLSearchParams(location.search).has('novo')) { history.replaceState(null, '', location.pathname + location.hash); openAdd(null); }
-if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+// Atualização automática: ao abrir ou voltar ao app, procura versão nova e recarrega sozinho.
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  const tinha = !!navigator.serviceWorker.controller;
+  let recarregou = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (tinha && !recarregou) { recarregou = true; location.reload(); } });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+  }).catch(() => {});
+}
 void reduced;
