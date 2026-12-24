@@ -5,7 +5,9 @@ import {
   parcelProjection, recorrentes, fatTotal, forecast, matchRows,
 } from './engine.js';
 
-const VERSION = '3.3.1';
+const VERSION = '3.4.0';
+// O nome do app mora no index.html e no manifest.webmanifest.
+const NOME = document.querySelector('meta[name=apple-mobile-web-app-title]').content;
 const KEY = 'financas.v1';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -260,6 +262,7 @@ $('#tabs').addEventListener('pointerup', (e) => soltaArrasto(e, true));
 $('#tabs').addEventListener('pointercancel', (e) => soltaArrasto(e, false));
 document.addEventListener('click', (e) => {
   if (e.target.closest('[data-add]')) { openAdd(null); return; }
+  if (e.target.closest('[data-guia]')) { abreGuia(); return; }
   const c = e.target.closest('[data-close]');
   if (c) { c.closest('.dlg').hidden = true; return; }
   const m = e.target.closest('[data-m]');
@@ -369,7 +372,7 @@ function rHoje() {
 
   const al = $('#h-alert');
   const lembra = lembreteBackup();
-  if (!S.cfg.eu) { al.className = 'alert'; al.innerHTML = 'Para começar, diga seu nome e quem divide gastos com você em <button type="button" data-m="aj">Mais › Ajustes</button>.'; al.hidden = false; }
+  if (!S.cfg.eu) { al.className = 'alert'; al.innerHTML = 'Falta dizer quem é você. <button type="button" data-guia>Começar</button>'; al.hidden = false; }
   else if (lembra) { al.className = 'alert soft'; al.innerHTML = `<span>${lembra}</span><span class="bk"><button type="button" class="btn sm pri" data-bk="agora">Fazer backup</button><button type="button" class="btn sm" data-bk="depois">Depois</button></span>`; al.hidden = false; }
   else al.hidden = true;
 
@@ -797,6 +800,7 @@ $('#imp-ok').addEventListener('click', () => {
   for (const z of sus) if (z.on) z.pr.old = z.t;
   const hist = [...S.tx].filter((t) => t.quemEd && t.quem?.length).reverse();
   let novos = 0, mantidos = 0;
+  const catDaLoja = new Map(S.tx.filter((t) => counts(t) && t.cat !== OUTROS && mkey(t.desc)).map((t) => [mkey(t.desc), t.cat]));
   const usados = new Set(pairs.map((p) => p.old).filter(Boolean));
   const keep = S.tx.filter((t) => !(t.fat === k && t.cartao) && !usados.has(t));
   const out = [];
@@ -809,6 +813,7 @@ $('#imp-ok').addEventListener('click', () => {
       mantidos++;
     } else {
       let cat = row.tipo === 'Pagamento' ? OUTROS : c.cat ? resolveCat(c.cat) : categorize(row.desc, row.parc, S.cfg.regras);
+      if (cat === OUTROS && row.tipo !== 'Pagamento') cat = catDaLoja.get(mkey(row.desc)) || cat; // a loja que o app não conhece segue a última vez
       const same = hist.find((h) => mkey(h.desc) === mkey(row.desc) && h.cartao === row.cartao);
       let quem = same ? [...same.quem] : [...(c.quem || [])];
       let conf = !!c.misto && !same;
@@ -997,7 +1002,7 @@ function rMais() {
   $('#m-menu').hidden = !!mPane;
   if (!mPane) rMenu();
   for (const p of ['orc', 'prev', 'parc', 'ass', 'inv', 'cart', 'cat', 'look', 'aj']) $('#p-' + p).hidden = mPane !== p;
-  $('#a-ver').textContent = `Finanças ${VERSION} · dados só neste aparelho`;
+  $('#a-ver').textContent = `${NOME} ${VERSION} · dados só neste aparelho`;
   if (mPane) ({ orc: rOrc, prev: rPrev, parc: rParc, ass: rAss, cart: rAjustes, cat: rCats, inv: rInv, look: rLook, aj: rAjustes })[mPane]?.();
 }
 function barRows(el, rows) {
@@ -1311,7 +1316,7 @@ $('#a-pessoas').addEventListener('click', (e) => {
   if (!b) return;
   const p = b.dataset.rm;
   S.cfg.pessoas = S.cfg.pessoas.filter((x) => x !== p); save(); rAjustes();
-  flash(`${p} saiu da lista. As compras dela continuam.`, 'ok', () => { S.cfg.pessoas.push(p); save(); rAjustes(); });
+  flash(`${p} saiu da lista. As compras continuam.`, 'ok', () => { S.cfg.pessoas.push(p); save(); rAjustes(); });
 });
 // Foto original reduzida (para poder reajustar depois). Fica só no aparelho.
 function reduzFoto(file) {
@@ -1485,16 +1490,26 @@ $('#a-cat-f').addEventListener('submit', (e) => {
   $('#a-cat-n').value = ''; save(); rCats(); flash(`Categoria "${n}" criada. Toque no • para escolher um emoji.`, 'ok');
 });
 $('#a-regras').addEventListener('click', (e) => { const b = e.target.closest('[data-ri]'); if (b) { S.cfg.regras.splice(+b.dataset.ri, 1); save(); rAjustes(); } });
+// Troca o seu nome em tudo o que já existe. Devolve false se outra pessoa já usa esse nome.
+function mudaNome(nome) {
+  const de = S.cfg.eu;
+  if (!nome || nome === de) return true;
+  if (pessoas().some((p) => p !== de && norm(p) === norm(nome))) return false;
+  if (de) {
+    const ren = (p) => (p === de ? nome : p);
+    for (const t of S.tx) { if (t.quem) t.quem = t.quem.map(ren); if (t.div && t.div[de] != null) { t.div[nome] = t.div[de]; delete t.div[de]; } }
+    for (const c of Object.values(S.cfg.cartoes)) c.quem = (c.quem || []).map(ren);
+    S.cfg.pessoas = S.cfg.pessoas.map(ren);
+    for (const o of [S.cfg.fotos, S.cfg.fotosOrig, S.cfg.tom]) if (o && o[de] != null) { o[nome] = o[de]; delete o[de]; }
+  }
+  S.cfg.eu = nome;
+  return true;
+}
 $('#a-eu-f').addEventListener('submit', (e) => {
   e.preventDefault();
   const nome = $('#a-eu').value.trim();
   const fech = parseInt($('#a-fech').value, 10), venc = parseInt($('#a-venc').value, 10);
-  if (S.cfg.eu && nome !== S.cfg.eu) {
-    const ren = (p) => (p === S.cfg.eu ? nome : p);
-    for (const t of S.tx) { if (t.quem) t.quem = t.quem.map(ren); if (t.div && t.div[S.cfg.eu] != null) { t.div[nome] = t.div[S.cfg.eu]; delete t.div[S.cfg.eu]; } }
-    for (const c of Object.values(S.cfg.cartoes)) c.quem = (c.quem || []).map(ren);
-  }
-  S.cfg.eu = nome;
+  if (!mudaNome(nome)) { flash(`${nome} já está na lista de pessoas.`, 'bad'); return; }
   if (fech >= 1 && fech <= 31) S.cfg.fech = fech;
   if (venc >= 1 && venc <= 31) S.cfg.venc = venc;
   S.cfg.pix = $('#a-pix').value.trim();
@@ -1510,7 +1525,7 @@ $('#a-pes-f').addEventListener('submit', (e) => {
 async function fazerBackup() {
   const feito = () => { S.cfg.backupEm = todayStr(); delete S.cfg.backupAdiado; save(); };
   const blob = new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' });
-  const name = `financas-backup-${todayStr()}.json`;
+  const name = `${norm(NOME).toLowerCase()}-backup-${todayStr()}.json`;
   const file = new File([blob], name, { type: 'application/json' });
   try {
     if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: name }); feito(); flash('Backup pronto. Guarde num lugar seguro.'); render(); return; }
@@ -1528,13 +1543,13 @@ $('#a-imp').addEventListener('change', async (e) => {
     const d = JSON.parse(await f.text());
     if (!d || !Array.isArray(d.tx) || typeof d.cfg !== 'object') throw new Error('formato');
     if (S.tx.length && !confirm(`Trocar os ${S.tx.length} lançamentos deste aparelho pelos ${d.tx.length} do backup?`)) return;
-    S = migrate(d);
+    S = migrate(d); S.cfg.guia = 'feito'; $('#guia').hidden = true;
     save(); montaAbas(); pintaCena.id = null; pintaCena(); flash(`Backup importado: ${S.tx.length} lançamentos, ${Object.keys(S.cfg.cartoes).length} cartões e ${pessoas().length} pessoas.`); render();
-  } catch { flash('Esse arquivo não é um backup do Finanças.', 'bad'); }
+  } catch { flash(`Esse arquivo não é um backup do ${NOME}.`, 'bad'); }
 });
 $('#a-wipe').addEventListener('click', () => {
   if (!confirm('Apagar todos os dados deste aparelho? Não dá para desfazer sem backup.')) return;
-  S = blank(); save(); montaAbas(); pintaCena.id = null; pintaCena(); flash('Tudo apagado.'); go('hoje');
+  S = blank(); save(); montaAbas(); pintaCena.id = null; pintaCena(); flash('Tudo apagado.'); go('hoje'); abreGuia();
 });
 
 /* ---------- cartão ---------- */
@@ -1576,6 +1591,100 @@ $('#cd-del').addEventListener('click', () => {
   delete S.cfg.cartoes[cardEdit]; S.cfg.favCartoes = (S.cfg.favCartoes || []).filter((x) => x !== cardEdit); save(); $('#d-card').hidden = true; rAjustes();
 });
 
+/* ================= PRIMEIRO USO ================= */
+// Só abre sozinho para quem não tem nada guardado. cfg.guia: 'aberto' (parou no meio) ou 'feito'.
+const G = { passos: [], i: 0, novasPes: new Set(), novosCart: new Set() };
+const vazio = () => { const c = S.cfg; return !S.tx.length && !(S.inv || []).length && !Object.keys(S.fat).length && !c.eu && !c.pessoas.length && !Object.keys(c.cartoes).length && !(c.rec || []).length && !Object.keys(c.orc || {}).length; };
+const precisaGuia = () => S.cfg.guia === 'aberto' || (!S.cfg.guia && vazio());
+// No iPhone, o Safari e o app instalado guardam os dados em lugares separados.
+const iosNoSafari = () => (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches;
+function abreGuia() {
+  const novo = precisaGuia();
+  G.novasPes.clear(); G.novosCart.clear();
+  G.passos = [...(novo && iosNoSafari() ? ['instala'] : []), 'voce', 'cartoes', 'fim'];
+  if (novo) { S.cfg.guia = 'aberto'; save(); }
+  $$('#guia [data-nome]').forEach((e) => { e.textContent = NOME; });
+  $('#g-eu').value = S.cfg.eu || ''; $('#g-pes').value = ''; $('#g-fin').value = ''; $('#g-cnome').value = '';
+  $('#g-fech').value = novo ? '' : S.cfg.fech || ''; $('#g-venc').value = novo ? '' : S.cfg.venc || '';
+  $('#g-art').innerHTML = SCENES[SCENES[S.cfg.cena] ? S.cfg.cena : 'lago'].svg('g');
+  $('#guia').hidden = false;
+  passoGuia(0);
+}
+function passoGuia(i) {
+  G.i = i;
+  $$('#guia [data-g]').forEach((s) => { s.hidden = s.dataset.g !== G.passos[i]; });
+  $('#g-dots').innerHTML = G.passos.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('');
+  $('#g-skip').hidden = G.passos[i] === 'fim';
+  $$('#guia .msg').forEach((m) => { m.textContent = ''; });
+  const s = $(`#guia [data-g=${G.passos[i]}]`);
+  rGuia(); entra(s); $('#guia').scrollTop = 0;
+  $('h1', s).focus({ preventScroll: true });
+}
+function rGuia() {
+  const chip = (txt, k, id, nova) => `<span class="g-chip">${esc(txt)}${nova ? `<button type="button" data-${k}="${esc(id)}" aria-label="Tirar ${esc(txt)}">×</button>` : ''}</span>`;
+  $('#g-pessoas').innerHTML = pessoas().filter((p) => p !== S.cfg.eu).map((p) => chip(p, 'gpes', p, G.novasPes.has(p))).join('');
+  $('#g-cartoes').innerHTML = cardsSorted().map(([f, c]) => chip(c.nome ? `${c.nome} ${f}` : `final ${f}`, 'gcart', f, G.novosCart.has(f))).join('');
+}
+const erroGuia = (txt) => { const m = $(`#guia [data-g=${G.passos[G.i]}] .msg`); if (m) m.textContent = txt; return false; };
+function guiaPessoa() {
+  const n = $('#g-pes').value.trim();
+  if (!n) return true;
+  if ([...pessoas(), $('#g-eu').value].some((p) => norm(p) === norm(n))) return erroGuia(`${n} já está na lista.`);
+  S.cfg.pessoas.push(n); G.novasPes.add(n); save();
+  $('#g-pes').value = ''; erroGuia(''); rGuia();
+  return true;
+}
+function guiaCartao() {
+  const f = $('#g-fin').value.replace(/\D/g, ''), nome = $('#g-cnome').value.trim();
+  if (!f && !nome) return true;
+  if (f.length !== 4) return erroGuia('O final do cartão tem 4 números.');
+  if (S.cfg.cartoes[f]) return erroGuia(`O final ${f} já está na lista.`);
+  // Com mais gente dividindo, cada compra da fatura passa por conferência.
+  S.cfg.cartoes[f] = { nome, quem: S.cfg.eu ? [S.cfg.eu] : [], misto: pessoas().length > 1 };
+  S.cfg.favCartoes = [...(S.cfg.favCartoes || []), f];
+  G.novosCart.add(f); save();
+  $('#g-fin').value = ''; $('#g-cnome').value = ''; erroGuia(''); rGuia();
+  return true;
+}
+function fechaGuia(acao) {
+  S.cfg.guia = 'feito'; save();
+  $('#guia').hidden = true;
+  go(acao === 'fatura' ? 'fatura' : 'hoje');
+  if (acao === 'lancar') openAdd(null);
+  if (acao === 'fatura') openImport();
+}
+$('#g-pes-add').addEventListener('click', () => { if (guiaPessoa()) $('#g-pes').focus(); });
+$('#g-card-add').addEventListener('click', () => { if (guiaCartao()) $('#g-fin').focus(); });
+$('#g-pes').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.value.trim()) { e.preventDefault(); guiaPessoa(); } });
+$('#g-cnome').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); guiaCartao(); } });
+$('#guia').addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (e.target.dataset.g === 'voce') {
+    if (!guiaPessoa()) return;
+    const n = $('#g-eu').value.trim();
+    if (!mudaNome(n)) { erroGuia(`${n} já está na lista.`); return; }
+  } else {
+    if (!guiaCartao()) return;
+    const dia = (id) => { const v = $(id).value.trim(); return !v ? 0 : /^\d+$/.test(v) && +v >= 1 && +v <= 31 ? +v : NaN; };
+    const fech = dia('#g-fech'), venc = dia('#g-venc');
+    if (Number.isNaN(fech) || Number.isNaN(venc)) { erroGuia('Os dias vão de 1 a 31.'); return; }
+    if (fech) S.cfg.fech = fech;
+    if (venc) S.cfg.venc = venc;
+  }
+  save(); passoGuia(G.i + 1);
+});
+$('#guia').addEventListener('click', (e) => {
+  if (e.target.closest('[data-gnext]')) { passoGuia(G.i + 1); return; }
+  if (e.target.closest('[data-gback]')) { passoGuia(G.i - 1); return; }
+  const f = e.target.closest('[data-gfim]'); if (f) { fechaGuia(f.dataset.gfim); return; }
+  const p = e.target.closest('[data-gpes]');
+  if (p) { S.cfg.pessoas = S.cfg.pessoas.filter((x) => x !== p.dataset.gpes); save(); rGuia(); return; }
+  const c = e.target.closest('[data-gcart]');
+  if (c) { delete S.cfg.cartoes[c.dataset.gcart]; S.cfg.favCartoes = S.cfg.favCartoes.filter((x) => x !== c.dataset.gcart); save(); rGuia(); }
+});
+$('#guia').addEventListener('input', () => { if (G.passos[G.i] !== 'fim') erroGuia(''); });
+$('#g-skip').addEventListener('click', () => fechaGuia(''));
+
 /* ---------- partida ---------- */
 let rz;
 addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (tab === 'mais' && mPane === 'prev') rPrev(); }, 200); });
@@ -1587,7 +1696,8 @@ pintaCena();
   const [t, sub] = location.hash.slice(1).split('/');
   go(['hoje', 'fatura', 'rateio', 'mais'].includes(t) ? t : 'hoje', t === 'mais' ? sub || '' : '');
 }
-if (new URLSearchParams(location.search).has('novo')) { history.replaceState(null, '', location.pathname + location.hash); openAdd(null); }
+if (precisaGuia()) abreGuia();
+else if (new URLSearchParams(location.search).has('novo')) { history.replaceState(null, '', location.pathname + location.hash); openAdd(null); }
 // Atualização automática: ao abrir ou voltar ao app, procura versão nova e recarrega sozinho.
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   const tinha = !!navigator.serviceWorker.controller;
