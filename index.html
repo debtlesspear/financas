@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Finanças</title>
+<!-- Nome do app: para trocar, mude aqui (title), em apple-mobile-web-app-title e no manifest.webmanifest. O resto lê daqui. -->
+<title>Bosquejo</title>
 <meta name="theme-color" content="#F8F5EF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#191D1A" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
@@ -11,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Finanças">
+<meta name="apple-mobile-web-app-title" content="Bosquejo">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/moeda.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/moeda-180.png">
@@ -58,7 +59,7 @@
       </header>
       <div class="row-top">
         <select id="f-sel" aria-label="Fatura"></select>
-        <button class="btn pri" type="button" id="f-imp">Subir PDF</button>
+        <button class="btn pri" type="button" id="f-imp">Subir fatura</button>
       </div>
       <div class="card">
         <div class="sumline"><span class="big2" id="f-tot">R$ 0,00</span><span class="s" id="f-tot-s"></span></div>
@@ -275,6 +276,9 @@
           </form>
         </div>
         <div class="card">
+          <button class="btn wide" type="button" data-guia style="margin:0">Refazer os primeiros passos</button>
+        </div>
+        <div class="card">
           <h2 class="h">Backup</h2>
           <div class="btns">
             <button class="btn pri" type="button" id="a-exp">Exportar backup</button>
@@ -292,6 +296,62 @@
 </div>
 
 <nav class="tabs" id="tabs" aria-label="Abas"></nav>
+
+<!-- Primeiro uso -->
+<div class="guia" id="guia" hidden role="dialog" aria-modal="true" aria-label="Primeiros passos">
+  <div class="scene" aria-hidden="true"><div class="scene-art" id="g-art"></div></div>
+  <div class="g-in">
+    <div class="g-top"><span class="g-dots" id="g-dots" aria-hidden="true"></span><button type="button" class="ql" id="g-skip">Pular tudo</button></div>
+
+    <section data-g="instala" hidden>
+      <h1 tabindex="-1">Instale antes de começar</h1>
+      <p class="lead">No Safari, toque em Compartilhar e em Adicionar à Tela de Início. Depois abra pelo ícone.</p>
+      <p class="src">O que você anotar aqui no Safari não passa para o app instalado.</p>
+      <button type="button" class="btn wide" data-gnext>Usar no Safari mesmo</button>
+    </section>
+
+    <form class="form" data-g="voce" novalidate hidden>
+      <h1 tabindex="-1">Boas-vindas ao <span data-nome></span></h1>
+      <label>Seu nome<input id="g-eu" autocomplete="off" maxlength="24" enterkeyhint="next"></label>
+      <div class="form inline">
+        <label>Quem divide gastos com você<input id="g-pes" autocomplete="off" maxlength="24" placeholder="opcional" enterkeyhint="done"></label>
+        <button class="btn" type="button" id="g-pes-add">Adicionar</button>
+      </div>
+      <div class="g-chips" id="g-pessoas"></div>
+      <p class="msg" role="status"></p>
+      <button class="btn pri big" type="submit">Continuar</button>
+      <label class="ql g-bk" for="a-imp">Já tenho um backup</label>
+    </form>
+
+    <form class="form" data-g="cartoes" novalidate hidden>
+      <h1 tabindex="-1">Seus cartões</h1>
+      <p class="lead">Só os 4 últimos números.</p>
+      <div class="g-card">
+        <label>Final<input id="g-fin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="0000"></label>
+        <label>Apelido<input id="g-cnome" autocomplete="off" maxlength="24" placeholder="opcional" enterkeyhint="done"></label>
+        <button class="btn" type="button" id="g-card-add">Adicionar</button>
+      </div>
+      <div class="g-chips" id="g-cartoes"></div>
+      <div class="form2">
+        <label>A fatura fecha dia<input id="g-fech" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="ex.: 28"></label>
+        <label>e vence dia<input id="g-venc" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="ex.: 6"></label>
+      </div>
+      <p class="msg" role="status"></p>
+      <button class="btn pri big" type="submit">Continuar</button>
+      <button class="ql" type="button" data-gback>Voltar</button>
+    </form>
+
+    <section data-g="fim" hidden>
+      <h1 tabindex="-1">Tudo pronto</h1>
+      <div class="g-fim">
+        <button type="button" class="btn pri big" data-gfim="lancar">Lançar um gasto</button>
+        <button type="button" class="btn big" data-gfim="fatura">Subir uma fatura</button>
+      </div>
+      <p class="src center">PDF, CSV ou OFX do seu banco.</p>
+      <button type="button" class="ql" data-gfim="">Só olhar o app</button>
+    </section>
+  </div>
+</div>
 
 <!-- Investimento -->
 <div class="dlg" id="d-inv" hidden role="dialog" aria-modal="true" aria-label="Investimento">
@@ -382,12 +442,13 @@
   </form>
 </div>
 
-<!-- Importar PDF -->
+<!-- Importar fatura -->
 <div class="dlg" id="d-imp" hidden role="dialog" aria-modal="true" aria-labelledby="d-imp-t">
   <div class="sheet">
     <div class="sheet-h"><h2 id="d-imp-t">Subir fatura</h2><button class="ico" type="button" data-close aria-label="Fechar">×</button></div>
     <div id="imp-step1">
-      <label class="btn pri file wide">Escolher PDF<input type="file" id="imp-file" accept="application/pdf,.pdf" hidden></label>
+      <p class="src">PDF, CSV ou OFX do seu banco. O arquivo não sai do celular.</p>
+      <label class="btn pri file wide">Escolher arquivo<input type="file" id="imp-file" hidden></label>
       <form id="imp-pw-f" class="form" hidden>
         <label>Senha do PDF<input id="imp-pw" type="password" autocomplete="off" required></label>
         <p class="src">A senha só abre o arquivo agora. O app não guarda.</p>
@@ -395,13 +456,18 @@
       </form>
     </div>
     <div id="imp-step2" hidden>
-      <div class="kpis">
-        <div class="kpi"><div class="l">Vence em</div><div class="v" id="imp-venc">—</div></div>
-        <div class="kpi"><div class="l">Compras lidas</div><div class="v" id="imp-n">—</div></div>
+      <div class="form2">
+        <label class="inl">Vence em<input type="date" id="imp-venc"></label>
+        <label class="inl" id="imp-card-l">Cartão<select id="imp-card"></select></label>
       </div>
+      <label class="inl" id="imp-fin-l" hidden>4 últimos números do cartão<input id="imp-fin" inputmode="numeric" maxlength="4" autocomplete="off"></label>
       <div class="note" id="imp-check"></div>
+      <details class="more" id="imp-det"><summary id="imp-n"></summary>
+        <p class="src">Toque numa linha para corrigir.</p>
+        <ul class="list" id="imp-list"></ul>
+        <button class="btn sm" type="button" id="imp-add">＋ Compra que faltou</button>
+      </details>
       <div class="plan" id="imp-plan"></div>
-      <details class="more"><summary>Ver o que foi lido</summary><ul class="list" id="imp-list"></ul></details>
     </div>
     <p class="msg" id="imp-msg" role="status"></p>
     <div class="sheet-f"><button class="btn pri big" type="button" id="imp-ok" hidden>Montar a tabela</button></div>

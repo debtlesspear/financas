@@ -2,10 +2,12 @@ import { SCENES } from './scene.js';
 import {
   cyclePeriod, CAT_NAMES, natOf, setCats, resolveCat, catIcon, DEFAULT_CATS, OUTROS, norm, mkey, brl, brlS, brlK, parseBRL, r2, iso, parseISO, ym, ymAdd, ymLabel,
   dmLabel, daysIn, fatKeyFor, categorize, counts, shareOf, splitOf, setEu, byMonthCat, normal, parcelSeries,
-  parcelProjection, recorrentes, fatTotal, forecast, matchRows,
+  parcelProjection, recorrentes, fatTotal, forecast, matchRows, partesDe, grupoCartoes, juntaParte,
 } from './engine.js';
 
-const VERSION = '3.3.1';
+const VERSION = '3.5.0';
+// O nome do app mora no index.html e no manifest.webmanifest.
+const NOME = document.querySelector('meta[name=apple-mobile-web-app-title]').content;
 const KEY = 'financas.v1';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -260,6 +262,7 @@ $('#tabs').addEventListener('pointerup', (e) => soltaArrasto(e, true));
 $('#tabs').addEventListener('pointercancel', (e) => soltaArrasto(e, false));
 document.addEventListener('click', (e) => {
   if (e.target.closest('[data-add]')) { openAdd(null); return; }
+  if (e.target.closest('[data-guia]')) { abreGuia(); return; }
   const c = e.target.closest('[data-close]');
   if (c) { c.closest('.dlg').hidden = true; return; }
   const m = e.target.closest('[data-m]');
@@ -369,7 +372,7 @@ function rHoje() {
 
   const al = $('#h-alert');
   const lembra = lembreteBackup();
-  if (!S.cfg.eu) { al.className = 'alert'; al.innerHTML = 'Para começar, diga seu nome e quem divide gastos com você em <button type="button" data-m="aj">Mais › Ajustes</button>.'; al.hidden = false; }
+  if (!S.cfg.eu) { al.className = 'alert'; al.innerHTML = 'Falta dizer quem é você. <button type="button" data-guia>Começar</button>'; al.hidden = false; }
   else if (lembra) { al.className = 'alert soft'; al.innerHTML = `<span>${lembra}</span><span class="bk"><button type="button" class="btn sm pri" data-bk="agora">Fazer backup</button><button type="button" class="btn sm" data-bk="depois">Depois</button></span>`; al.hidden = false; }
   else al.hidden = true;
 
@@ -569,7 +572,7 @@ function rFatura() {
   $('#f-tot-s').textContent = `vence ${dmLabel(vencOf(k))} · ${ativos.length} ${ativos.length === 1 ? 'compra' : 'compras'}${ft.fechada ? '' : ' · ainda aberta'}`;
   const pct = ativos.length ? (ativos.length - pend.length) / ativos.length : 0;
   $('#f-prog-bar').style.width = (pct * 100).toFixed(1) + '%';
-  $('#f-prog').textContent = !ativos.length ? 'Nenhuma compra nesta fatura ainda. Suba o PDF quando ela fechar.'
+  $('#f-prog').textContent = !ativos.length ? 'Nenhuma compra nesta fatura ainda. Suba o arquivo quando ela fechar.'
     : pend.length ? `${ativos.length - pend.length} de ${ativos.length} conferidas` : 'Tudo conferido';
   const ck = $('#f-check');
   if (ft.fechada && ft.banco != null) {
@@ -697,7 +700,7 @@ $('#rw-f').addEventListener('submit', (e) => {
   save(); $('#d-row').hidden = true; render();
 });
 
-/* ---------- subir PDF ---------- */
+/* ---------- subir fatura ---------- */
 let imp = null;
 function openImport() {
   imp = null;
@@ -713,55 +716,131 @@ $('#imp-file').addEventListener('change', async (e) => {
 });
 $('#imp-pw-f').addEventListener('submit', (e) => { e.preventDefault(); readImport($('#imp-pw').value); });
 async function readImport(pw) {
-  const { readPdf, parseFatura, sha256, PdfPasswordError } = await import('./parser.js');
-  $('#imp-msg').textContent = 'Lendo o PDF…';
+  const msg = (t) => { $('#imp-msg').textContent = t; };
+  msg('Lendo…');
   try {
+    const [{ readPdf, sha256, PdfPasswordError }, L] = await Promise.all([import('./parser.js'), import('./leitor.js')]);
     imp.hash = imp.hash || await sha256(imp.buf.slice(0));
-    const pages = await readPdf(imp.buf.slice(0), pw);
-    $('#imp-pw').value = '';
-    const r = parseFatura(pages);
-    if (!r.hasText) { $('#imp-msg').textContent = 'Este PDF não tem texto que dê para ler (parece imagem escaneada). Use o PDF que o banco manda por e-mail.'; return; }
-    if (!r.rows.length) { $('#imp-msg').textContent = 'Abri o PDF, mas não achei compras nele. Confira se é a fatura do cartão.'; return; }
-    if (!r.venc) { $('#imp-msg').textContent = 'Achei as compras, mas não a data de vencimento. Confira se é a fatura do cartão.'; return; }
+    const tipo = L.tipoDe(imp.buf, imp.name);
+    if (tipo === 'planilha') { msg('Planilha do Excel ainda não dá. Baixe a fatura em PDF, CSV ou OFX.'); return; }
+    let r;
+    if (tipo === 'pdf') {
+      let pages;
+      try { pages = await readPdf(imp.buf.slice(0), pw); } catch (err) {
+        if (!(err instanceof PdfPasswordError)) throw err;
+        $('#imp-pw-f').hidden = false;
+        msg(err.wrong ? 'Senha errada. Tente de novo.' : 'Este PDF tem senha.');
+        $('#imp-pw').focus();
+        return;
+      }
+      $('#imp-pw').value = '';
+      r = L.lerPdf(pages);
+      if (!r.hasText) { msg('Este PDF é uma imagem, sem texto para ler. Baixe a fatura pelo app do banco.'); return; }
+    } else r = (tipo === 'ofx' ? L.lerOfx : L.lerCsv)(L.decodifica(imp.buf), imp.name);
+    if (!r.rows.length) { msg(`Não achei compras neste arquivo. Confira se é a fatura do cartão${tipo === 'pdf' ? ' ou tente o CSV ou OFX do banco' : ''}.`); return; }
     imp.r = r;
     showImport();
-  } catch (err) {
-    if (err instanceof PdfPasswordError) {
-      $('#imp-pw-f').hidden = false;
-      $('#imp-msg').textContent = err.wrong ? 'Senha errada. Tente de novo.' : 'Este PDF tem senha.';
-      $('#imp-pw').focus();
-    } else { $('#imp-msg').textContent = 'Não consegui abrir este arquivo como PDF. Confira se é o PDF da fatura.'; console.error(err); }
-  }
+  } catch (err) { msg('Não consegui ler este arquivo. Confira se é a fatura do cartão.'); console.error(err); }
 }
 function showImport() {
   const r = imp.r;
-  imp.k = ym(r.venc);
-  $('#imp-step1').hidden = true; $('#imp-step2').hidden = false;
-  $('#imp-venc').textContent = `${dmLabel(r.venc)}/${r.venc.slice(0, 4)}`;
-  $('#imp-n').textContent = r.rows.filter((x) => x.tipo !== 'Pagamento').length.toLocaleString('pt-BR');
-  const ck = $('#imp-check');
-  const dif = r.total != null ? r2(r.total - r.soma) : null;
-  if (dif == null) { ck.className = 'note'; ck.textContent = `As compras somam ${brl(r.soma)}. Não achei o total no PDF para conferir.`; }
+  imp.sem = r.rows.some((x) => !x.cartao); // o arquivo não disse o cartão: a pessoa escolhe
+  imp.id = 0; imp.edit = null;
+  for (const x of r.rows) { x._i = imp.id++; x._sem = !x.cartao; }
+  $('#imp-step1').hidden = true; $('#imp-step2').hidden = false; $('#imp-pw-f').hidden = true;
+  $('#imp-venc').value = r.venc || '';
+  $('#imp-card-l').hidden = !imp.sem;
+  if (imp.sem) {
+    const cs = [...new Set([...r.cards, ...cardsSorted().map(([f]) => f)])];
+    // Um cartão só no arquivo ou no app: já vem escolhido.
+    opts($('#imp-card'), [['', 'Escolha'], ...cs.map((f) => [f, cardLabel(f)]), ['novo', 'Outro cartão']], r.cards.length === 1 ? r.cards[0] : cs.length === 1 ? cs[0] : cs.length ? '' : 'novo');
+  }
+  $('#imp-fin').value = '';
+  imp.abriu = false;
+  atualizaImport();
+}
+// Refaz a prévia depois de cada escolha ou correção.
+function atualizaImport() {
+  const r = imp.r, venc = $('#imp-venc').value, sel = $('#imp-card').value;
+  $('#imp-fin-l').hidden = !imp.sem || sel !== 'novo';
+  const fin = !imp.sem ? null : sel === 'novo' ? $('#imp-fin').value.replace(/\D/g, '') : sel;
+  if (imp.sem) for (const x of r.rows) if (x._sem) x.cartao = fin.length === 4 ? fin : '';
+  r.venc = venc || null;
+  if (venc) for (const x of r.rows) if (x._semAno) x.data = `${+venc.slice(0, 4) - (x.data.slice(5, 7) > venc.slice(5, 7) ? 1 : 0)}${x.data.slice(4)}`;
+  r.cards = [...new Set([...(imp.cards0 ||= r.cards.slice()), ...r.rows.map((x) => x.cartao).filter(Boolean)])];
+  const compras = r.rows.filter((x) => x.tipo !== 'Pagamento');
+  r.soma = r2(sum(compras, (x) => x.valor));
+  $('#imp-n').textContent = `Ver ${compras.length === 1 ? 'a compra lida' : `as ${compras.length} compras lidas`}`;
+  const ck = $('#imp-check'), dif = r.total != null ? r2(r.total - r.soma) : null;
+  if (r.conta) { ck.className = 'note bad'; ck.textContent = 'Parece o extrato da conta, não a fatura do cartão. Confira antes de continuar.'; }
+  else if (dif == null) { ck.className = 'note'; ck.textContent = `As compras somam ${brl(r.soma)}. Veja se é o total da sua fatura.`; }
   else if (Math.abs(dif) < 0.02) { ck.className = 'note ok'; ck.textContent = `Conferido: a soma das compras bate com o total da fatura, ${brl(r.total)}.`; }
-  else { ck.className = 'note'; ck.textContent = `As compras somam ${brl(r.soma)} e a fatura cobra ${brl(r.total)} (diferença de ${brlS(dif)}). Pode ser saldo anterior ou encargo.`; }
-  const ruins = (r.check || []).filter((c) => !c.ok);
-  if (r.check?.length) {
-    const t = ruins.length
+  else { ck.className = 'note'; ck.textContent = `As compras somam ${brl(r.soma)} e a fatura cobra ${brl(r.total)} (diferença de ${brlS(dif)}). Pode ser saldo anterior, encargo ou linha mal lida.`; }
+  if (r.check?.length && !imp.mexeu) {
+    const ruins = r.check.filter((c) => !c.ok);
+    ck.textContent += ruins.length
       ? ` Atenção: no cartão ${ruins.map((c) => `${c.cartao} li ${brl(c.lido)} e o banco diz ${brl(c.banco)}`).join('; ')}. Pode faltar compra; confira antes de ratear.`
       : ` Cada um dos ${r.check.length} cartões confere com o total do banco.`;
-    ck.textContent += t;
     if (ruins.length) ck.className = 'note';
   }
+  if (!imp.abriu) { $('#imp-det').open = !ck.classList.contains('ok'); imp.abriu = true; }
+  listaImport();
+  const falta = !venc ? 'Diga quando a fatura vence.' : r.rows.some((x) => !x.cartao) ? 'Diga de qual cartão é a fatura.' : !compras.length ? 'Nenhuma compra na lista.' : '';
+  $('#imp-ok').hidden = !!falta || imp.edit != null;
+  $('#imp-plan').hidden = !!falta;
+  $('#imp-msg').textContent = falta;
+  if (falta) return;
+  imp.k = ym(venc);
+  imp.grupo = grupoCartoes(S, r.cards);
   imp.plan = planImport(r, imp.k);
   renderPlan();
-  const old = S.fat[imp.k];
-  $('#imp-msg').textContent = old?.fonte === 'pdf' ? `A fatura de ${ymLabel(imp.k, true)} já tinha sido importada. Esta substitui, mantendo quem você já marcou.` : '';
-  $('#imp-list').innerHTML = r.rows.map((x) => `<li><span class="d">${x.parc ? `<span class="tag">${x.parc}</span> ` : ''}${esc(nice(x.desc))}</span><span class="m">${dmLabel(x.data)} · final ${esc(x.cartao || '?')}${x.tipo !== 'Compra' ? ' · ' + x.tipo.toLowerCase() : ''}</span><span class="x">${brl(x.valor)}</span></li>`).join('');
-  $('#imp-ok').hidden = false;
+  const ja = partesDe(S, imp.k), minha = ja.some((p) => p.cartoes.some((c) => imp.grupo.has(c)));
+  if (minha) $('#imp-msg').textContent = `A fatura de ${ymLabel(imp.k, true)} já tinha sido importada. Esta substitui, mantendo quem você já marcou.`;
+  else if (ja.length) $('#imp-msg').textContent = `Entra junto com a outra fatura de ${ymLabel(imp.k, true)}.`;
 }
+function listaImport() {
+  $('#imp-list').innerHTML = imp.r.rows.map((x) => (x._i === imp.edit
+    ? `<li class="ied"><form class="form" data-ed="${x._i}">
+        <label>Compra<input name="desc" value="${esc(x.desc)}" required maxlength="80"></label>
+        <div class="form2"><label>Data<input name="data" type="date" value="${esc(x.data)}" required></label>
+        <label>Valor<input name="valor" inputmode="text" value="${x.valor ? x.valor.toFixed(2).replace('.', ',') : ''}" required></label></div>
+        <div class="btns"><button class="btn pri sm" type="submit">Pronto</button><button class="btn sm" type="button" data-tira>Tirar</button></div></form></li>`
+    : `<li data-i="${x._i}" role="button" tabindex="0"><span class="d">${x.parc ? `<span class="tag">${esc(x.parc)}</span> ` : ''}${esc(nice(x.desc))}</span><span class="m">${dmLabel(x.data)}${x.cartao ? ` · final ${esc(x.cartao)}` : ''}${x.tipo !== 'Compra' ? ' · ' + x.tipo.toLowerCase() : ''}</span><span class="x">${brl(x.valor)}</span></li>`)).join('');
+}
+const abreLinha = (i) => { imp.edit = i; atualizaImport(); $('#imp-list [name=desc]')?.focus(); };
+$('#imp-list').addEventListener('click', (e) => {
+  if (e.target.closest('[data-tira]')) { imp.r.rows = imp.r.rows.filter((x) => x._i !== imp.edit); imp.edit = null; imp.mexeu = true; atualizaImport(); return; }
+  const li = e.target.closest('[data-i]');
+  if (li) abreLinha(+li.dataset.i);
+});
+$('#imp-list').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset.i) { e.preventDefault(); abreLinha(+e.target.dataset.i); } });
+$('#imp-list').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const f = e.target, x = imp.r.rows.find((y) => y._i === imp.edit), v = parseBRL(f.valor.value);
+  if (Number.isNaN(v) || !v || !f.desc.value.trim()) { f.valor.focus(); flash('Confira o valor. Use algo como 45,90.', 'bad'); return; }
+  Object.assign(x, { desc: f.desc.value.trim(), data: f.data.value, valor: r2(v), _semAno: false });
+  if (x.tipo !== 'Pagamento') x.tipo = v < 0 ? 'Estorno' : 'Compra';
+  imp.edit = null; imp.mexeu = true;
+  atualizaImport();
+});
+$('#imp-add').addEventListener('click', () => {
+  const r = imp.r, um = r.cards.length === 1 ? r.cards[0] : '';
+  const x = { _i: imp.id++, _sem: !um, data: r.rows.at(-1)?.data || todayStr(), desc: '', valor: 0, parc: '', cartao: um, tipo: 'Compra' };
+  r.rows.push(x);
+  if (!um && !imp.sem) { // fatura com vários cartões: pergunta de qual é
+    imp.sem = true; $('#imp-card-l').hidden = false;
+    opts($('#imp-card'), [['', 'Escolha'], ...r.cards.map((f) => [f, cardLabel(f)]), ['novo', 'Outro cartão']], '');
+  }
+  abreLinha(x._i);
+});
+for (const id of ['#imp-venc', '#imp-card']) $(id).addEventListener('change', () => { atualizaImport(); if (id === '#imp-card' && $('#imp-card').value === 'novo') $('#imp-fin').focus(); });
+$('#imp-fin').addEventListener('input', atualizaImport);
 // Conciliação: antes de mudar qualquer coisa, mostra o que junta, o que entra e o que passa.
 function planImport(r, k) {
-  const antigos = S.tx.filter((t) => t.cartao && (t.fat === k || (t.origem === 'manual' && t.fat === ymAdd(k, 1))));
+  // Cartões de outro banco ficam de fora: a fatura de um não mexe na do outro.
+  const outros = new Set(Object.keys(S.fat).flatMap((m) => partesDe(S, m).flatMap((p) => p.cartoes)).filter((c) => !imp.grupo.has(c)));
+  const antigos = S.tx.filter((t) => t.cartao && !outros.has(t.cartao)
+    && (t.origem === 'manual' ? [ymAdd(k, -1), k, ymAdd(k, 1)].includes(t.fat) : t.fat === k));
   const { pairs, sobra } = matchRows(antigos, r.rows);
   const dias = (a, b) => Math.abs(parseISO(a) - parseISO(b)) / 864e5;
   const pix = S.tx.filter((t) => !t.cartao && t.origem === 'manual' && t.tipo === 'Compra');
@@ -771,7 +850,7 @@ function planImport(r, k) {
     const t = pix.find((x) => !sus.some((z) => z.t === x) && Math.abs(x.valor - pr.r.valor) < 0.011 && dias(x.data, pr.r.data) <= 2);
     if (t) sus.push({ pr, t, on: true });
   }
-  return { pairs, sobra, sus };
+  return { pairs, sobra: sobra.filter((t) => imp.grupo.has(t.cartao)), sus };
 }
 function renderPlan() {
   const { pairs, sobra, sus } = imp.plan, k = imp.k;
@@ -797,10 +876,12 @@ $('#imp-ok').addEventListener('click', () => {
   for (const z of sus) if (z.on) z.pr.old = z.t;
   const hist = [...S.tx].filter((t) => t.quemEd && t.quem?.length).reverse();
   let novos = 0, mantidos = 0;
+  const catDaLoja = new Map(S.tx.filter((t) => counts(t) && t.cat !== OUTROS && mkey(t.desc)).map((t) => [mkey(t.desc), t.cat]));
   const usados = new Set(pairs.map((p) => p.old).filter(Boolean));
-  const keep = S.tx.filter((t) => !(t.fat === k && t.cartao) && !usados.has(t));
+  const keep = S.tx.filter((t) => !(t.fat === k && imp.grupo.has(t.cartao)) && !usados.has(t));
   const out = [];
-  for (const { r: row, old } of pairs) {
+  for (const { r: lida, old } of pairs) {
+    const row = Object.fromEntries(Object.entries(lida).filter(([c]) => c[0] !== '_'));
     const c = S.cfg.cartoes[row.cartao] || { quem: [S.cfg.eu].filter(Boolean), misto: true };
     let t;
     if (old) {
@@ -809,6 +890,7 @@ $('#imp-ok').addEventListener('click', () => {
       mantidos++;
     } else {
       let cat = row.tipo === 'Pagamento' ? OUTROS : c.cat ? resolveCat(c.cat) : categorize(row.desc, row.parc, S.cfg.regras);
+      if (cat === OUTROS && row.tipo !== 'Pagamento') cat = catDaLoja.get(mkey(row.desc)) || cat; // a loja que o app não conhece segue a última vez
       const same = hist.find((h) => mkey(h.desc) === mkey(row.desc) && h.cartao === row.cartao);
       let quem = same ? [...same.quem] : [...(c.quem || [])];
       let conf = !!c.misto && !same;
@@ -831,8 +913,8 @@ $('#imp-ok').addEventListener('click', () => {
     t.obs = (t.obs ? t.obs + ' · ' : '') + `não estava na fatura de ${ymLabel(k)}`;
     out.push(t);
   }
+  S.fat[k] = juntaParte(S, k, { cartoes: r.cards, venc: r.venc, total: r.total, hash: imp.hash, em: new Date().toISOString(), arquivo: imp.name }, imp.grupo);
   S.tx = [...keep, ...out];
-  S.fat[k] = { venc: r.venc, total: r.total, fonte: 'pdf', hash: imp.hash, em: new Date().toISOString(), arquivo: imp.name };
   save();
   $('#d-imp').hidden = true;
   imp = null;
@@ -888,7 +970,7 @@ function rRateio() {
       + (isEu ? '' : `<div class="acts"><button class="act wa" type="button" data-act="wa">WhatsApp</button><button class="act" type="button" data-act="img">Imagem</button><button class="act" type="button" data-act="copy">Copiar</button>`
         + `<label class="chk"><input type="checkbox" data-act="pago" ${pagos[p] ? 'checked' : ''}> Pago</label></div>`)
       + '</article>';
-  }).join('') || '<p class="empty">Nada para dividir nesta fatura ainda.<br>Suba o PDF e marque quem participou de cada compra.</p>';
+  }).join('') || '<p class="empty">Nada para dividir nesta fatura ainda.<br>Suba o arquivo e marque quem participou de cada compra.</p>';
 }
 $('#r-list').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-act]');
@@ -997,7 +1079,7 @@ function rMais() {
   $('#m-menu').hidden = !!mPane;
   if (!mPane) rMenu();
   for (const p of ['orc', 'prev', 'parc', 'ass', 'inv', 'cart', 'cat', 'look', 'aj']) $('#p-' + p).hidden = mPane !== p;
-  $('#a-ver').textContent = `Finanças ${VERSION} · dados só neste aparelho`;
+  $('#a-ver').textContent = `${NOME} ${VERSION} · dados só neste aparelho`;
   if (mPane) ({ orc: rOrc, prev: rPrev, parc: rParc, ass: rAss, cart: rAjustes, cat: rCats, inv: rInv, look: rLook, aj: rAjustes })[mPane]?.();
 }
 function barRows(el, rows) {
@@ -1311,7 +1393,7 @@ $('#a-pessoas').addEventListener('click', (e) => {
   if (!b) return;
   const p = b.dataset.rm;
   S.cfg.pessoas = S.cfg.pessoas.filter((x) => x !== p); save(); rAjustes();
-  flash(`${p} saiu da lista. As compras dela continuam.`, 'ok', () => { S.cfg.pessoas.push(p); save(); rAjustes(); });
+  flash(`${p} saiu da lista. As compras continuam.`, 'ok', () => { S.cfg.pessoas.push(p); save(); rAjustes(); });
 });
 // Foto original reduzida (para poder reajustar depois). Fica só no aparelho.
 function reduzFoto(file) {
@@ -1485,16 +1567,26 @@ $('#a-cat-f').addEventListener('submit', (e) => {
   $('#a-cat-n').value = ''; save(); rCats(); flash(`Categoria "${n}" criada. Toque no • para escolher um emoji.`, 'ok');
 });
 $('#a-regras').addEventListener('click', (e) => { const b = e.target.closest('[data-ri]'); if (b) { S.cfg.regras.splice(+b.dataset.ri, 1); save(); rAjustes(); } });
+// Troca o seu nome em tudo o que já existe. Devolve false se outra pessoa já usa esse nome.
+function mudaNome(nome) {
+  const de = S.cfg.eu;
+  if (!nome || nome === de) return true;
+  if (pessoas().some((p) => p !== de && norm(p) === norm(nome))) return false;
+  if (de) {
+    const ren = (p) => (p === de ? nome : p);
+    for (const t of S.tx) { if (t.quem) t.quem = t.quem.map(ren); if (t.div && t.div[de] != null) { t.div[nome] = t.div[de]; delete t.div[de]; } }
+    for (const c of Object.values(S.cfg.cartoes)) c.quem = (c.quem || []).map(ren);
+    S.cfg.pessoas = S.cfg.pessoas.map(ren);
+    for (const o of [S.cfg.fotos, S.cfg.fotosOrig, S.cfg.tom]) if (o && o[de] != null) { o[nome] = o[de]; delete o[de]; }
+  }
+  S.cfg.eu = nome;
+  return true;
+}
 $('#a-eu-f').addEventListener('submit', (e) => {
   e.preventDefault();
   const nome = $('#a-eu').value.trim();
   const fech = parseInt($('#a-fech').value, 10), venc = parseInt($('#a-venc').value, 10);
-  if (S.cfg.eu && nome !== S.cfg.eu) {
-    const ren = (p) => (p === S.cfg.eu ? nome : p);
-    for (const t of S.tx) { if (t.quem) t.quem = t.quem.map(ren); if (t.div && t.div[S.cfg.eu] != null) { t.div[nome] = t.div[S.cfg.eu]; delete t.div[S.cfg.eu]; } }
-    for (const c of Object.values(S.cfg.cartoes)) c.quem = (c.quem || []).map(ren);
-  }
-  S.cfg.eu = nome;
+  if (!mudaNome(nome)) { flash(`${nome} já está na lista de pessoas.`, 'bad'); return; }
   if (fech >= 1 && fech <= 31) S.cfg.fech = fech;
   if (venc >= 1 && venc <= 31) S.cfg.venc = venc;
   S.cfg.pix = $('#a-pix').value.trim();
@@ -1510,7 +1602,7 @@ $('#a-pes-f').addEventListener('submit', (e) => {
 async function fazerBackup() {
   const feito = () => { S.cfg.backupEm = todayStr(); delete S.cfg.backupAdiado; save(); };
   const blob = new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' });
-  const name = `financas-backup-${todayStr()}.json`;
+  const name = `${norm(NOME).toLowerCase()}-backup-${todayStr()}.json`;
   const file = new File([blob], name, { type: 'application/json' });
   try {
     if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: name }); feito(); flash('Backup pronto. Guarde num lugar seguro.'); render(); return; }
@@ -1528,13 +1620,13 @@ $('#a-imp').addEventListener('change', async (e) => {
     const d = JSON.parse(await f.text());
     if (!d || !Array.isArray(d.tx) || typeof d.cfg !== 'object') throw new Error('formato');
     if (S.tx.length && !confirm(`Trocar os ${S.tx.length} lançamentos deste aparelho pelos ${d.tx.length} do backup?`)) return;
-    S = migrate(d);
+    S = migrate(d); S.cfg.guia = 'feito'; $('#guia').hidden = true;
     save(); montaAbas(); pintaCena.id = null; pintaCena(); flash(`Backup importado: ${S.tx.length} lançamentos, ${Object.keys(S.cfg.cartoes).length} cartões e ${pessoas().length} pessoas.`); render();
-  } catch { flash('Esse arquivo não é um backup do Finanças.', 'bad'); }
+  } catch { flash(`Esse arquivo não é um backup do ${NOME}.`, 'bad'); }
 });
 $('#a-wipe').addEventListener('click', () => {
   if (!confirm('Apagar todos os dados deste aparelho? Não dá para desfazer sem backup.')) return;
-  S = blank(); save(); montaAbas(); pintaCena.id = null; pintaCena(); flash('Tudo apagado.'); go('hoje');
+  S = blank(); save(); montaAbas(); pintaCena.id = null; pintaCena(); flash('Tudo apagado.'); go('hoje'); abreGuia();
 });
 
 /* ---------- cartão ---------- */
@@ -1563,7 +1655,7 @@ $('#cd-f').addEventListener('submit', (e) => {
   e.preventDefault();
   const fin = $('#cd-fin').value.replace(/\D/g, '');
   if (fin.length !== 4) { flash('O final do cartão tem 4 números.', 'bad'); return; }
-  if (cardEdit && cardEdit !== fin) { S.cfg.cartoes[fin] = S.cfg.cartoes[cardEdit]; delete S.cfg.cartoes[cardEdit]; for (const t of S.tx) if (t.cartao === cardEdit) t.cartao = fin; }
+  if (cardEdit && cardEdit !== fin) { S.cfg.cartoes[fin] = S.cfg.cartoes[cardEdit]; delete S.cfg.cartoes[cardEdit]; for (const t of S.tx) if (t.cartao === cardEdit) t.cartao = fin; for (const f of Object.values(S.fat)) for (const p of f.partes || []) p.cartoes = p.cartoes.map((c) => (c === cardEdit ? fin : c)); }
   S.cfg.cartoes[fin] = { nome: $('#cd-nome').value.trim(), quem: cardQuem, misto: $('#cd-misto').checked };
   if ($('#cd-cat').value) S.cfg.cartoes[fin].cat = $('#cd-cat').value;
   let fv = (S.cfg.favCartoes || []).map((x) => (x === cardEdit ? fin : x));
@@ -1576,6 +1668,100 @@ $('#cd-del').addEventListener('click', () => {
   delete S.cfg.cartoes[cardEdit]; S.cfg.favCartoes = (S.cfg.favCartoes || []).filter((x) => x !== cardEdit); save(); $('#d-card').hidden = true; rAjustes();
 });
 
+/* ================= PRIMEIRO USO ================= */
+// Só abre sozinho para quem não tem nada guardado. cfg.guia: 'aberto' (parou no meio) ou 'feito'.
+const G = { passos: [], i: 0, novasPes: new Set(), novosCart: new Set() };
+const vazio = () => { const c = S.cfg; return !S.tx.length && !(S.inv || []).length && !Object.keys(S.fat).length && !c.eu && !c.pessoas.length && !Object.keys(c.cartoes).length && !(c.rec || []).length && !Object.keys(c.orc || {}).length; };
+const precisaGuia = () => S.cfg.guia === 'aberto' || (!S.cfg.guia && vazio());
+// No iPhone, o Safari e o app instalado guardam os dados em lugares separados.
+const iosNoSafari = () => (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches;
+function abreGuia() {
+  const novo = precisaGuia();
+  G.novasPes.clear(); G.novosCart.clear();
+  G.passos = [...(novo && iosNoSafari() ? ['instala'] : []), 'voce', 'cartoes', 'fim'];
+  if (novo) { S.cfg.guia = 'aberto'; save(); }
+  $$('#guia [data-nome]').forEach((e) => { e.textContent = NOME; });
+  $('#g-eu').value = S.cfg.eu || ''; $('#g-pes').value = ''; $('#g-fin').value = ''; $('#g-cnome').value = '';
+  $('#g-fech').value = novo ? '' : S.cfg.fech || ''; $('#g-venc').value = novo ? '' : S.cfg.venc || '';
+  $('#g-art').innerHTML = SCENES[SCENES[S.cfg.cena] ? S.cfg.cena : 'lago'].svg('g');
+  $('#guia').hidden = false;
+  passoGuia(0);
+}
+function passoGuia(i) {
+  G.i = i;
+  $$('#guia [data-g]').forEach((s) => { s.hidden = s.dataset.g !== G.passos[i]; });
+  $('#g-dots').innerHTML = G.passos.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('');
+  $('#g-skip').hidden = G.passos[i] === 'fim';
+  $$('#guia .msg').forEach((m) => { m.textContent = ''; });
+  const s = $(`#guia [data-g=${G.passos[i]}]`);
+  rGuia(); entra(s); $('#guia').scrollTop = 0;
+  $('h1', s).focus({ preventScroll: true });
+}
+function rGuia() {
+  const chip = (txt, k, id, nova) => `<span class="g-chip">${esc(txt)}${nova ? `<button type="button" data-${k}="${esc(id)}" aria-label="Tirar ${esc(txt)}">×</button>` : ''}</span>`;
+  $('#g-pessoas').innerHTML = pessoas().filter((p) => p !== S.cfg.eu).map((p) => chip(p, 'gpes', p, G.novasPes.has(p))).join('');
+  $('#g-cartoes').innerHTML = cardsSorted().map(([f, c]) => chip(c.nome ? `${c.nome} ${f}` : `final ${f}`, 'gcart', f, G.novosCart.has(f))).join('');
+}
+const erroGuia = (txt) => { const m = $(`#guia [data-g=${G.passos[G.i]}] .msg`); if (m) m.textContent = txt; return false; };
+function guiaPessoa() {
+  const n = $('#g-pes').value.trim();
+  if (!n) return true;
+  if ([...pessoas(), $('#g-eu').value].some((p) => norm(p) === norm(n))) return erroGuia(`${n} já está na lista.`);
+  S.cfg.pessoas.push(n); G.novasPes.add(n); save();
+  $('#g-pes').value = ''; erroGuia(''); rGuia();
+  return true;
+}
+function guiaCartao() {
+  const f = $('#g-fin').value.replace(/\D/g, ''), nome = $('#g-cnome').value.trim();
+  if (!f && !nome) return true;
+  if (f.length !== 4) return erroGuia('O final do cartão tem 4 números.');
+  if (S.cfg.cartoes[f]) return erroGuia(`O final ${f} já está na lista.`);
+  // Com mais gente dividindo, cada compra da fatura passa por conferência.
+  S.cfg.cartoes[f] = { nome, quem: S.cfg.eu ? [S.cfg.eu] : [], misto: pessoas().length > 1 };
+  S.cfg.favCartoes = [...(S.cfg.favCartoes || []), f];
+  G.novosCart.add(f); save();
+  $('#g-fin').value = ''; $('#g-cnome').value = ''; erroGuia(''); rGuia();
+  return true;
+}
+function fechaGuia(acao) {
+  S.cfg.guia = 'feito'; save();
+  $('#guia').hidden = true;
+  go(acao === 'fatura' ? 'fatura' : 'hoje');
+  if (acao === 'lancar') openAdd(null);
+  if (acao === 'fatura') openImport();
+}
+$('#g-pes-add').addEventListener('click', () => { if (guiaPessoa()) $('#g-pes').focus(); });
+$('#g-card-add').addEventListener('click', () => { if (guiaCartao()) $('#g-fin').focus(); });
+$('#g-pes').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.value.trim()) { e.preventDefault(); guiaPessoa(); } });
+$('#g-cnome').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); guiaCartao(); } });
+$('#guia').addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (e.target.dataset.g === 'voce') {
+    if (!guiaPessoa()) return;
+    const n = $('#g-eu').value.trim();
+    if (!mudaNome(n)) { erroGuia(`${n} já está na lista.`); return; }
+  } else {
+    if (!guiaCartao()) return;
+    const dia = (id) => { const v = $(id).value.trim(); return !v ? 0 : /^\d+$/.test(v) && +v >= 1 && +v <= 31 ? +v : NaN; };
+    const fech = dia('#g-fech'), venc = dia('#g-venc');
+    if (Number.isNaN(fech) || Number.isNaN(venc)) { erroGuia('Os dias vão de 1 a 31.'); return; }
+    if (fech) S.cfg.fech = fech;
+    if (venc) S.cfg.venc = venc;
+  }
+  save(); passoGuia(G.i + 1);
+});
+$('#guia').addEventListener('click', (e) => {
+  if (e.target.closest('[data-gnext]')) { passoGuia(G.i + 1); return; }
+  if (e.target.closest('[data-gback]')) { passoGuia(G.i - 1); return; }
+  const f = e.target.closest('[data-gfim]'); if (f) { fechaGuia(f.dataset.gfim); return; }
+  const p = e.target.closest('[data-gpes]');
+  if (p) { S.cfg.pessoas = S.cfg.pessoas.filter((x) => x !== p.dataset.gpes); save(); rGuia(); return; }
+  const c = e.target.closest('[data-gcart]');
+  if (c) { delete S.cfg.cartoes[c.dataset.gcart]; S.cfg.favCartoes = S.cfg.favCartoes.filter((x) => x !== c.dataset.gcart); save(); rGuia(); }
+});
+$('#guia').addEventListener('input', () => { if (G.passos[G.i] !== 'fim') erroGuia(''); });
+$('#g-skip').addEventListener('click', () => fechaGuia(''));
+
 /* ---------- partida ---------- */
 let rz;
 addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (tab === 'mais' && mPane === 'prev') rPrev(); }, 200); });
@@ -1587,7 +1773,8 @@ pintaCena();
   const [t, sub] = location.hash.slice(1).split('/');
   go(['hoje', 'fatura', 'rateio', 'mais'].includes(t) ? t : 'hoje', t === 'mais' ? sub || '' : '');
 }
-if (new URLSearchParams(location.search).has('novo')) { history.replaceState(null, '', location.pathname + location.hash); openAdd(null); }
+if (precisaGuia()) abreGuia();
+else if (new URLSearchParams(location.search).has('novo')) { history.replaceState(null, '', location.pathname + location.hash); openAdd(null); }
 // Atualização automática: ao abrir ou voltar ao app, procura versão nova e recarrega sozinho.
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   const tinha = !!navigator.serviceWorker.controller;
