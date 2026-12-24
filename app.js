@@ -5,7 +5,7 @@ import {
   parcelProjection, recorrentes, fatTotal, forecast, matchRows,
 } from './engine.js';
 
-const VERSION = '3.2.0';
+const VERSION = '3.3.0';
 const KEY = 'financas.v1';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -285,9 +285,26 @@ let hMes = ym(todayStr()), hCat = '';
     if (x0 === null) return;
     const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
     if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx)) return;
+    sc._swipe = Date.now();
     const b = $(dx > 0 ? '#h-prev' : '#h-next'); if (!b.disabled) { b.click(); entra($('#h-list')); }
   });
 }
+// Tocar na cena abre ela em tela cheia; tocar de novo fecha.
+$('#h-scene').addEventListener('click', (e) => {
+  if (e.target.closest('button,input,a,select') || Date.now() - ($('#h-scene')._swipe || 0) < 500) return;
+  abreVista();
+});
+function abreVista() {
+  const id = SCENES[S.cfg.cena] ? S.cfg.cena : 'lago', v = $('#vista');
+  v.classList.toggle('sc-night', SCENES[id].mood === 'night');
+  v.innerHTML = `<div class="vista-bg">${SCENES[id].svg('vb')}</div><div class="vista-art">${SCENES[id].svg('v')}</div>`;
+  v.querySelector('.vista-bg svg').setAttribute('preserveAspectRatio', 'xMidYMid slice');
+  v.querySelector('.vista-art svg').setAttribute('preserveAspectRatio', 'xMidYMid meet');
+  v.hidden = false; requestAnimationFrame(() => v.classList.add('on'));
+}
+function fechaVista() { const v = $('#vista'); v.classList.remove('on'); setTimeout(() => { v.hidden = true; v.innerHTML = ''; }, 320); }
+$('#vista').addEventListener('click', fechaVista);
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#vista').hidden) fechaVista(); });
 $('#h-prev').addEventListener('click', () => { hMes = ymAdd(hMes, -1); hCat = ''; rHoje(); });
 $('#h-next').addEventListener('click', () => { hMes = ymAdd(hMes, 1); hCat = ''; rHoje(); });
 $('#h-q').addEventListener('input', () => rHoje());
