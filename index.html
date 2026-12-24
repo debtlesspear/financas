@@ -79,7 +79,6 @@
         <h1>Dividir</h1>
       </header>
       <div class="row-top"><select id="r-sel" aria-label="Fatura"></select></div>
-      <p class="lead">Quem te deve neste período: compras dos cartões e Pix que você dividiu.</p>
       <div class="note" id="r-check" hidden></div>
       <div class="hero left">
         <div class="l">A receber</div>
@@ -129,14 +128,13 @@
           </div>
           <div class="chart" id="pv-chart"></div>
           <div class="tip" id="pv-tip" hidden></div>
-          <div class="legend"><span><i class="sw sw-dot"></i>hoje</span><span><i class="sw sw-dash"></i>previsto</span><span>Toque num dia para ver o que entra e sai.</span></div>
+          <div class="legend"><span><i class="sw sw-dot"></i>hoje</span><span><i class="sw sw-dash"></i>previsto</span></div>
           <details class="more"><summary>Como calculei</summary>
             <ul class="plain" id="pv-how"></ul>
           </details>
         </div>
         <div class="card">
           <h2 class="h">Entradas e contas fixas</h2>
-          <p class="lead">O que cai e o que sai todo mês fora do cartão.</p>
           <ul class="list" id="pv-rec"></ul>
           <details class="more"><summary>Adicionar</summary>
             <form id="pv-form" class="form">
@@ -171,7 +169,6 @@
       <div class="pane" id="p-ass" hidden>
         <header class="top"><button class="ico" type="button" data-back aria-label="Voltar">‹</button><h1>Assinaturas</h1></header>
         <div class="card">
-          <p class="lead">Marque o que você cancelaria. A economia aparece embaixo.</p>
           <div id="as-list"></div>
           <div class="sum">
             <div class="kpi"><div class="l">Libera por mês</div><div class="v pos" id="as-m">R$ 0,00</div></div>
@@ -189,14 +186,12 @@
       <div class="pane" id="p-cart" hidden>
         <header class="top"><button class="ico" type="button" data-back aria-label="Voltar">‹</button><h1>Cartões</h1></header>
         <div class="card">
-          <p class="lead">O nome é o que aparece no lançamento. Os marcados com ★ aparecem lá; os outros só na fatura.</p>
           <ul class="list" id="a-cartoes"></ul>
         </div>
       </div>
       <div class="pane" id="p-cat" hidden>
         <header class="top"><button class="ico" type="button" data-back aria-label="Voltar">‹</button><h1>Categorias</h1></header>
         <div class="card">
-          <p class="lead">Toque no nome ou no emoji para mudar. Renomear leva junto todos os lançamentos; apagar manda eles para Outros.</p>
           <ul class="catedit" id="a-cats"></ul>
           <form id="a-cat-f" class="form inline">
             <label>Categoria nova<input id="a-cat-n" autocomplete="off" maxlength="22" placeholder="ex.: Pets"></label>
@@ -205,7 +200,6 @@
         </div>
         <div class="card">
           <h2 class="h">Regras de categoria</h2>
-          <p class="lead">Quando você muda a categoria de uma compra, o app lembra para as próximas.</p>
           <ul class="list" id="a-regras"></ul>
         </div>
       </div>
@@ -238,8 +232,8 @@
         </div>
         <div class="card">
           <ul class="abaslist">
-            <li><span>🌫️</span><span>Bosque ao fundo</span><span></span><input type="checkbox" class="sw" id="l-fundo" aria-label="Bosque ao fundo"></li>
-            <li><span>🍃</span><span>Movimento nas cenas</span><span></span><input type="checkbox" class="sw" id="l-mov" aria-label="Movimento nas cenas"></li>
+            <li><span>🌫️</span><span>Bosque ao fundo</span><span></span><input type="checkbox" class="tg" id="l-fundo" aria-label="Bosque ao fundo"></li>
+            <li><span>🍃</span><span>Movimento nas cenas</span><span></span><input type="checkbox" class="tg" id="l-mov" aria-label="Movimento nas cenas"></li>
           </ul>
         </div>
         <div class="card">
@@ -282,7 +276,6 @@
         </div>
         <div class="card">
           <h2 class="h">Backup</h2>
-          <p class="lead">Os dados ficam só neste aparelho. Guarde uma cópia de vez em quando.</p>
           <div class="btns">
             <button class="btn pri" type="button" id="a-exp">Exportar backup</button>
             <label class="btn file">Importar backup<input type="file" id="a-imp" accept="application/json,.json" hidden></label>
@@ -394,7 +387,6 @@
   <div class="sheet">
     <div class="sheet-h"><h2 id="d-imp-t">Subir fatura</h2><button class="ico" type="button" data-close aria-label="Fechar">×</button></div>
     <div id="imp-step1">
-      <p class="lead">Escolha o PDF da fatura. Ele é lido aqui no celular e não vai para lugar nenhum.</p>
       <label class="btn pri file wide">Escolher PDF<input type="file" id="imp-file" accept="application/pdf,.pdf" hidden></label>
       <form id="imp-pw-f" class="form" hidden>
         <label>Senha do PDF<input id="imp-pw" type="password" autocomplete="off" required></label>

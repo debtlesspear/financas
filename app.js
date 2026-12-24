@@ -5,7 +5,7 @@ import {
   parcelProjection, recorrentes, fatTotal, forecast, matchRows,
 } from './engine.js';
 
-const VERSION = '3.0.0';
+const VERSION = '3.1.0';
 const KEY = 'financas.v1';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -128,8 +128,9 @@ function chipsPessoas(sel, { full = true, lg = false, extra = [] } = {}) {
 /* ---------- navegação ---------- */
 let tab = 'hoje', mPane = '';
 // Entrada suave de uma tela (só ao trocar de tela, não a cada atualização).
-function entra(el) {
+function entra(el, dir = 0) {
   if (!el) return;
+  el.style.setProperty('--dx', dir * 34 + 'px');
   el.classList.remove('enter'); void el.offsetWidth; el.classList.add('enter');
   clearTimeout(el._en); el._en = setTimeout(() => el.classList.remove('enter'), 900);
 }
@@ -155,12 +156,17 @@ function aplicaTema() {
   root.classList.toggle('calmo', S.cfg.movimento === false);
   $$('meta[name=theme-color]').forEach((m) => { m.content = t === 'auto' ? (m.media.includes('dark') ? '#191D1A' : '#F8F5EF') : (t === 'claro' ? '#F8F5EF' : '#191D1A'); });
 }
+// Posição da tela na barra: define de que lado a próxima entra.
+function posAba() { const a = abasOn(), k = tab === 'mais' && mPane && a.includes(mPane) ? mPane : tab; const i = a.indexOf(k); return i < 0 ? a.indexOf('mais') : i; }
 function go(t, sub = '') {
+  const antes = posAba();
   tab = t;
   if (t === 'mais') mPane = sub || '';
+  if (t !== 'mais' || mPane) mEdit = false;
+  const depois = posAba();
   marcaAbas();
   $$('.tab').forEach((s) => { s.hidden = s.id !== 't-' + t; });
-  entra($('#t-' + t));
+  entra($('#t-' + t), Math.sign(depois - antes));
   render();
   window.scrollTo({ top: 0, behavior: 'auto' });
   history.replaceState(null, '', '#' + t + (t === 'mais' && mPane ? '/' + mPane : ''));
@@ -187,14 +193,29 @@ const svgIco = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICO[k]}</sv
 function montaAbas() {
   const a = abasOn(), half = Math.ceil(a.length / 2);
   const b = (k) => `<button type="button" data-tk="${k}">${svgIco(k)}${ABAS[k]}</button>`;
-  $('#tabs').innerHTML = a.slice(0, half).map(b).join('') + '<button type="button" class="plus" data-add aria-label="Lançar gasto"><span>+</span></button>' + a.slice(half).map(b).join('');
+  $('#tabs').innerHTML = '<span class="lens" aria-hidden="true"><i></i></span>' + a.slice(0, half).map(b).join('') + '<button type="button" class="plus" data-add aria-label="Lançar gasto"><span>+</span></button>' + a.slice(half).map(b).join('');
   marcaAbas();
 }
 function marcaAbas() {
   const a = abasOn();
   const sel = tab === 'mais' ? (mPane && a.includes(mPane) ? mPane : 'mais') : tab;
   $$('#tabs [data-tk]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tk === sel));
+  moveLente();
 }
+// A lente acompanha a aba escolhida; no caminho ela estica, como vidro líquido.
+function moveLente() {
+  const lens = $('#tabs .lens'), b = $('#tabs [aria-selected=true]'); if (!lens) return;
+  if (!b) { lens.style.opacity = 0; return; }
+  const nb = $('#tabs').getBoundingClientRect(), r = b.getBoundingClientRect();
+  const x = r.left - nb.left + 3, w = r.width - 6;
+  const primeira = !lens.style.width;
+  if (primeira) lens.style.transition = 'none';
+  const dist = Math.abs(x - (lens._x ?? x));
+  lens.style.opacity = 1; lens.style.width = w + 'px'; lens.style.transform = `translateX(${x}px)`; lens._x = x;
+  if (primeira) { void lens.offsetWidth; lens.style.transition = ''; return; }
+  if (dist > 4) { lens.classList.remove('flui'); void lens.offsetWidth; lens.classList.add('flui'); }
+}
+addEventListener('resize', () => { const l = $('#tabs .lens'); if (l) { l.style.width = ''; moveLente(); } });
 $('#tabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tk]'); if (!b) return;
   const k = b.dataset.tk;
@@ -258,7 +279,7 @@ function lembreteBackup() {
   const dias = (d) => Math.round((parseISO(hoje) - parseISO(d)) / 864e5);
   if (S.cfg.backupEm) { const n = dias(S.cfg.backupEm); return n >= 30 ? `Seu último backup foi há ${n} dias.` : ''; }
   const primeiro = S.tx.reduce((m, t) => (t.data < m ? t.data : m), hoje);
-  return S.tx.length >= 20 || dias(primeiro) >= 7 ? 'Seus dados estão só neste celular. Guarde uma cópia.' : '';
+  return S.tx.length >= 20 || dias(primeiro) >= 7 ? 'Hora de um backup.' : '';
 }
 $('#h-alert').addEventListener('click', (e) => {
   const b = e.target.closest('[data-bk]'); if (!b) return;
@@ -306,7 +327,7 @@ function rHoje() {
   $('#h-list').innerHTML = [...days].map(([d, ts]) => {
     const dt = sum(ts.filter(counts), parte);
     return `<div class="day"><span>${esc(dayLabel(d))}</span>${dt ? `<b>${brl(dt)}</b>` : ''}</div><ul class="entries">${ts.map(entry).join('')}</ul>`;
-  }).join('') || `<p class="empty">${q || hCat ? 'Nada encontrado.' : `Nada lançado em ${ymLabel(hMes, true)}.<br>Toque em <b>+</b> para lançar o primeiro gasto.`}</p>`;
+  }).join('') || `<p class="empty">${q || hCat ? 'Nada encontrado.' : `Nada em ${ymLabel(hMes, true)}.`}</p>`;
 }
 function entry(t) {
   const rec = t.tipo === 'Receita';
@@ -495,7 +516,7 @@ function rFatura() {
   const pct = ativos.length ? (ativos.length - pend.length) / ativos.length : 0;
   $('#f-prog-bar').style.width = (pct * 100).toFixed(1) + '%';
   $('#f-prog').textContent = !ativos.length ? 'Nenhuma compra nesta fatura ainda. Suba o PDF quando ela fechar.'
-    : pend.length ? `${ativos.length - pend.length} de ${ativos.length} compras conferidas. Faltam ${pend.length}.` : 'Todas as compras conferidas. Pronto para o rateio.';
+    : pend.length ? `${ativos.length - pend.length} de ${ativos.length} conferidas` : 'Tudo conferido';
   const ck = $('#f-check');
   if (ft.fechada && ft.banco != null) {
     const dif = r2(ft.banco - ft.soma);
@@ -513,7 +534,7 @@ function rFatura() {
   const prontas = pend.filter((t) => t.quem?.length);
   $('#f-all').hidden = prontas.length < 2;
   $('#f-all').textContent = `✓ Confirmar as ${prontas.length} que já têm pessoa`;
-  $('#f-hint').hidden = !pend.length;
+  $('#f-hint').hidden = true;
   $('#f-tbl').hidden = !rows.length;
   $('#f-tbl').innerHTML = '<div class="th"><span>Data</span><span>Cartão</span><span>Compra</span><span>Parc.</span><span>Valor</span><span>Quem</span></div>'
     + (vis.map(fRow).join('') || `<p class="empty">${fFil === 'pend' ? 'Nada para conferir. 🎉' : 'Nada aqui.'}</p>`);
@@ -765,7 +786,7 @@ $('#imp-ok').addEventListener('click', () => {
   const pend = out.filter((t) => t.fat === k && isPend(t)).length;
   fFil = pend ? 'pend' : 'all';
   go('fatura');
-  flash(`Tabela montada: ${novos + mantidos} linhas${mantidos ? `, ${mantidos} que você já tinha lançado` : ''}${passou ? `; ${passou} suas foram para a próxima fatura` : ''}. ${pend ? `Faltam ${pend} para conferir.` : 'Tudo conferido.'}`);
+  flash(`Tabela montada: ${novos + mantidos} linhas${mantidos ? `, ${mantidos} que você já tinha lançado` : ''}${passou ? `; ${passou} suas foram para a próxima fatura` : ''}. ${pend ? `${pend === 1 ? 'Falta' : 'Faltam'} ${pend} para conferir.` : 'Tudo conferido.'}`);
 });
 
 /* ================= RATEIO ================= */
@@ -919,8 +940,6 @@ $('#m-list').addEventListener('click', (e) => {
   if (e.target.closest('[data-mic]')) { const ic = S.cfg.maisIcones || (S.cfg.maisIcones = {}); escolheEmo(MAIS[k][1], ic[k] || MAIS[k][0], (em) => { ic[k] = em; save(); rMenu(); }); }
 });
 function rMais() {
-  if ((rMais._p ?? null) !== mPane) entra($('#t-mais'));
-  rMais._p = mPane;
   $('#m-menu').hidden = !!mPane;
   if (!mPane) rMenu();
   for (const p of ['orc', 'prev', 'parc', 'ass', 'inv', 'cart', 'cat', 'look', 'aj']) $('#p-' + p).hidden = mPane !== p;
@@ -960,7 +979,7 @@ function rOrc() {
   const prev = (c) => { const r = bm[c] || 0; return natOf(c) === 'Variavel' ? r / dia * dm : r; };
   const rows = cats.map((c) => ({ c, r: bm[c] || 0, lim: S.cfg.orc[c] || 0, p: prev(c) })).sort((a, b) => (b.lim ? b.r / b.lim : 0) - (a.lim ? a.r / a.lim : 0) || b.r - a.r);
   const limT = sum(rows, (x) => x.lim), rT = sum(rows, (x) => x.r);
-  $('#o-lead').textContent = limT ? `${brl(rT)} de ${brl(limT)} planejados em ${ymLabel(mes, true)}. Faltam ${dm - dia} dias.` : 'Ainda sem limites. Abra "Definir limites": o app sugere o seu normal de cada categoria.';
+  $('#o-lead').textContent = limT ? `${brl(rT)} de ${brl(limT)} planejados em ${ymLabel(mes, true)}. ${dm - dia === 1 ? 'Falta 1 dia' : `Faltam ${dm - dia} dias`}.` : 'Sem limites ainda.';
   $('#o-list').innerHTML = rows.map((x) => {
     const max = Math.max(x.lim, x.p, x.r, 1);
     const st = x.lim ? (x.r > x.lim ? 'bad' : (x.p > x.lim || x.r > x.lim * 0.8) ? 'amb' : 'ok') : 'ok';
@@ -1176,7 +1195,7 @@ function rLook() {
     const on = a.includes(k), i = a.indexOf(k);
     return `<li class="${on ? '' : 'off'}">${svgIco(k)}<span>${k === 'look' ? 'Visual (Personalizar)' : ABAS[k]}</span>`
       + (on ? `<button type="button" class="ico sm" data-aup="${k}" aria-label="Subir ${ABAS[k]}" ${i ? '' : 'disabled'}>↑</button>` : '<span></span>')
-      + `<input type="checkbox" class="sw" data-aba="${k}" ${on ? 'checked' : ''} ${k === 'mais' ? 'disabled' : ''} aria-label="${ABAS[k]} na barra"></li>`;
+      + `<input type="checkbox" class="tg" data-aba="${k}" ${on ? 'checked' : ''} ${k === 'mais' ? 'disabled' : ''} aria-label="${ABAS[k]} na barra"></li>`;
   }).join('');
   const m = $(`#l-mold input[value="${S.cfg.moldura || 'circulo'}"]`); if (m) m.checked = true;
   const ps = pessoas().slice(0, 4);
@@ -1218,9 +1237,9 @@ function rAjustes() {
   const cs = cardsSorted().sort(([a], [b]) => (fv.indexOf(a) + 1 || 99) - (fv.indexOf(b) + 1 || 99));
   $('#a-cartoes').innerHTML = cs.map(([f, c]) => {
     const fav = fv.includes(f);
-    const quem = (c.quem || []).join(', ') || 'cada compra você marca';
+    const quem = [(c.quem || []).join(', '), c.misto ? 'você confere' : '', c.cat ? resolveCat(c.cat) : ''].filter(Boolean).join(' · ') || 'você marca';
     return `<li><button type="button" class="star" data-fav="${esc(f)}" aria-pressed="${fav}" aria-label="${fav ? 'Tirar do' : 'Pôr no'} lançamento rápido">${fav ? '★' : '☆'}</button>`
-      + `<span class="d">${esc(c.nome || 'Sem nome')} <small class="fin">${esc(f)}</small></span><span class="m">${esc(quem)}${c.misto ? ' · você confere cada compra' : ''}${c.cat ? ' · sempre ' + esc(resolveCat(c.cat)) : ''}</span>`
+      + `<span class="d">${esc(c.nome || 'Sem nome')} <small class="fin">${esc(f)}</small></span><span class="m">${esc(quem)}</span>`
       + `<span class="x"><button class="btn sm" type="button" data-card="${esc(f)}">Editar</button></span></li>`;
   }).join('')
     + '<li><span class="d"></span><span class="x"><button class="btn sm" type="button" data-card="">+ Cartão</button></span></li>';
@@ -1456,12 +1475,12 @@ $('#a-imp').addEventListener('change', async (e) => {
     if (!d || !Array.isArray(d.tx) || typeof d.cfg !== 'object') throw new Error('formato');
     if (S.tx.length && !confirm(`Trocar os ${S.tx.length} lançamentos deste aparelho pelos ${d.tx.length} do backup?`)) return;
     S = migrate(d);
-    save(); flash(`Backup importado: ${S.tx.length} lançamentos, ${Object.keys(S.cfg.cartoes).length} cartões e ${pessoas().length} pessoas.`); render();
+    save(); montaAbas(); pintaCena.id = null; pintaCena(); flash(`Backup importado: ${S.tx.length} lançamentos, ${Object.keys(S.cfg.cartoes).length} cartões e ${pessoas().length} pessoas.`); render();
   } catch { flash('Esse arquivo não é um backup do Finanças.', 'bad'); }
 });
 $('#a-wipe').addEventListener('click', () => {
   if (!confirm('Apagar todos os dados deste aparelho? Não dá para desfazer sem backup.')) return;
-  S = blank(); save(); flash('Tudo apagado.'); go('hoje');
+  S = blank(); save(); montaAbas(); pintaCena.id = null; pintaCena(); flash('Tudo apagado.'); go('hoje');
 });
 
 /* ---------- cartão ---------- */

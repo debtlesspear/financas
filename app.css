@@ -683,10 +683,10 @@ body{transition:background-color .35s}
 .abaslist li:first-child{border-top:0}
 .abaslist svg{width:22px;height:22px;fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .abaslist li.off svg{stroke:var(--faint)} .abaslist li.off span{color:var(--muted)}
-.sw{appearance:none;-webkit-appearance:none;width:30px;height:18px;border-radius:999px;background:var(--line);position:relative;cursor:pointer;transition:background .2s;margin:0}
-.sw::after{content:'';position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--card);transition:transform .25s cubic-bezier(.3,1.4,.5,1);box-shadow:0 1px 2px rgba(0,0,0,.2)}
-.sw:checked{background:var(--accent)} .sw:checked::after{transform:translateX(12px)}
-.sw:disabled{opacity:.55;cursor:default}
+.tg{appearance:none;-webkit-appearance:none;width:30px;height:18px;border-radius:999px;background:var(--line);position:relative;cursor:pointer;transition:background .2s;margin:0}
+.tg::after{content:'';position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--card);transition:transform .25s cubic-bezier(.3,1.4,.5,1);box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.tg:checked{background:var(--accent)} .tg:checked::after{transform:translateX(12px)}
+.tg:disabled{opacity:.55;cursor:default}
 .tabs button{font-size:11px}
 /* molduras */
 .av{overflow:visible}
@@ -733,7 +733,7 @@ body{transition:background-color .35s}
 .scene-svg.snowy .p-back,.scene-svg.snowy .p-mid,.scene-svg.snowy .p-front{stroke:var(--sc-snow);stroke-width:1.4;stroke-opacity:.75}
 .scene-svg.snowy .sh{display:none}
 .scene-svg .snowcap{fill:var(--sc-snow)}
-.scene-svg .rain{stroke:var(--sc-sh);stroke-width:1;stroke-linecap:round;opacity:.55;animation:rain 1.1s linear infinite}
+.scene-svg .rain{stroke:var(--sc-rain);stroke-width:1.3;stroke-linecap:round;opacity:.7;animation:rain 1.1s linear infinite}
 .scene-svg .rainfog{fill:var(--sc-sky2);opacity:.25}
 .scene-svg .bead{fill:var(--sc-sh);opacity:.7;animation:bead 6s ease-in infinite}
 .scene-svg .blanket{fill:var(--sc-book1)}
@@ -826,9 +826,9 @@ input,select,textarea{border-radius:12px}
 .alloc-leg i{width:9px;height:9px;border-radius:50%;background:var(--tc)}
 .alloc-leg b{font-weight:600;color:var(--fg)}
 #i-list .x small.pos{color:var(--pos)} #i-list .x small.neg{color:var(--neg)}
-.empty{display:grid;justify-items:center;gap:10px;padding:28px 16px;text-align:center;border-radius:var(--r)}
-.empty .e-ic{font-size:40px}
-.empty b{font-weight:600}
+#i-empty{display:grid;justify-items:center;gap:10px;padding:28px 16px;text-align:center;border-radius:var(--r)}
+#i-empty .e-ic{font-size:40px}
+#i-empty b{font-weight:600}
 /* ajustar foto */
 .crop{position:relative;width:min(260px,70vw);aspect-ratio:1;margin:16px auto;border-radius:50%;overflow:hidden;touch-action:none;cursor:grab;
   background:var(--soft);box-shadow:0 0 0 4px var(--glass-b),var(--glass-sh)}
@@ -863,3 +863,25 @@ input,select,textarea{border-radius:12px}
 @media (prefers-color-scheme: dark){:root:not([data-theme=light])[data-accent=rosa]{--accent:#EAB0BF;--accent-s:#392229;--pri:#5A3442;--pri-h:#663C4C;--on-pri:#F8DFE6;--pos:#EAB0BF}}
 :root[data-theme=dark][data-accent=rosa]{--accent:#EAB0BF;--accent-s:#392229;--pri:#5A3442;--pri-h:#663C4C;--on-pri:#F8DFE6;--pos:#EAB0BF}
 html{background:var(--bg)} body{background:transparent!important}
+:root{--sc-rain:#8FA79C}
+@media (prefers-color-scheme: dark){:root:not([data-theme=light]){--sc-rain:#B9C6C0}}
+:root[data-theme=dark]{--sc-rain:#B9C6C0}
+.scene.sc-night{--sc-rain:#B9C6C0}
+
+/* ===== Troca de abas: lente de vidro que desliza e telas que entram pelo lado ===== */
+.tabs{isolation:isolate}
+.tabs button[aria-selected=true]::before{display:none}
+.tabs .lens{position:absolute;left:0;top:4px;bottom:4px;z-index:-1;pointer-events:none;
+  transition:transform .55s cubic-bezier(.3,1.35,.45,1),width .45s cubic-bezier(.3,1.2,.45,1),opacity .2s}
+.tabs .lens i{position:absolute;inset:0;border-radius:24px;
+  background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,.12)),color-mix(in srgb,var(--accent) 16%,transparent);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(255,255,255,.3),0 4px 12px -6px color-mix(in srgb,var(--accent) 60%,transparent);
+  -webkit-backdrop-filter:blur(4px) saturate(180%);backdrop-filter:blur(4px) saturate(180%)}
+.tabs .lens.flui i{animation:flui .55s cubic-bezier(.3,.9,.4,1)}
+@keyframes flui{0%{transform:none}35%{transform:scale(1.18,.86)}70%{transform:scale(.97,1.04)}100%{transform:none}}
+.tabs button:active svg{transform:scale(.86)}
+.tabs button[aria-selected=true]{color:var(--accent)}
+.tab.enter > *{animation:troca .42s cubic-bezier(.22,.8,.25,1) both}
+@keyframes troca{from{opacity:0;transform:translate(var(--dx,0),8px);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
+@media (prefers-color-scheme: dark){:root:not([data-theme=light]) .tabs .lens i{background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.03)),color-mix(in srgb,var(--accent) 20%,transparent);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 4px 12px -6px rgba(0,0,0,.6)}}
+:root[data-theme=dark] .tabs .lens i{background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.03)),color-mix(in srgb,var(--accent) 20%,transparent);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 4px 12px -6px rgba(0,0,0,.6)}

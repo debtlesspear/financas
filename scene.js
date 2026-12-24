@@ -206,17 +206,18 @@ function fogueira(p) {
   ${sparks}`, 'clearing');
 }
 function neve(p) {
-  const flakes = Array.from({ length: 26 }, (_, i) => { const r = rnd(500 + i); return `<circle class="flake" cx="${Math.round(r() * W)}" cy="${Math.round(r() * 200)}" r="${(1 + r() * 1.6).toFixed(1)}" style="animation-delay:-${(r() * 9).toFixed(1)}s;animation-duration:${(7 + r() * 6).toFixed(1)}s"/>`; }).join('');
+  const r = rnd(777777); for (let k = 0; k < 5; k++) r();
+  const flakes = Array.from({ length: 26 }, () => `<circle class="flake" cx="${Math.round(r() * W)}" cy="${Math.round(r() * 200)}" r="${(1 + r() * 1.6).toFixed(1)}" style="animation-delay:-${(r() * 9).toFixed(1)}s;animation-duration:${(7 + r() * 6).toFixed(1)}s"/>`).join('');
   return svg(`${landscape(p, BASE, cabin(84, BASE, true), cabin(84, BASE, false))}
-  <path class="snow" d="M0 330 q60 -8 120 0 t140 -2 t140 2 V410 H0z" opacity=".0"/>
   <path class="snowcap" d="M62 ${BASE - 46} L84 ${BASE - 64} L106 ${BASE - 46} q-22 4 -44 0z"/>
   ${flakes}`, 'snowy');
 }
 function chuva(p) {
-  const drops = Array.from({ length: 34 }, (_, i) => { const r = rnd(900 + i); return `<line class="rain" x1="${Math.round(40 + r() * 320)}" y1="${Math.round(170 + r() * 150)}" x2="${Math.round(36 + r() * 320)}" y2="${Math.round(186 + r() * 150)}" style="animation-delay:-${(r() * 1.2).toFixed(2)}s"/>`; }).join('');
+  const r = rnd(424242); for (let k = 0; k < 5; k++) r();
+  const drops = Array.from({ length: 30 }, () => { const x = Math.round(56 + r() * 292), y = Math.round(150 + r() * 170), d = (r() * 1.1).toFixed(2); return `<line class="rain" x1="${x}" y1="${y}" x2="${x - 3}" y2="${y + 13}" style="animation-delay:-${d}s"/>`; }).join('');
   const beads = [[90, 230], [140, 290], [250, 250], [300, 300], [190, 214], [330, 226]].map(([x, y], i) => `<circle class="bead" cx="${x}" cy="${y}" r="2.4" style="animation-delay:${i * 1.1}s"/>`).join('');
   return svg(`${defs(p, BASE)}
-  <clipPath id="${p}glass"><rect x="52" y="194" width="296" height="144"/></clipPath>
+  <defs><clipPath id="${p}glass"><rect x="52" y="194" width="296" height="144"/></clipPath></defs>
   <rect class="wall" width="${W}" height="${H}"/>
   ${planks(0, H)}
   ${view(p + 'w', 52, 194, 296, 144, '0 170 400 200')}
