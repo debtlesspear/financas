@@ -59,7 +59,7 @@
       </header>
       <div class="row-top">
         <select id="f-sel" aria-label="Fatura"></select>
-        <button class="btn pri" type="button" id="f-imp">Subir PDF</button>
+        <button class="btn pri" type="button" id="f-imp">Subir fatura</button>
       </div>
       <div class="card">
         <div class="sumline"><span class="big2" id="f-tot">R$ 0,00</span><span class="s" id="f-tot-s"></span></div>
@@ -347,7 +347,7 @@
         <button type="button" class="btn pri big" data-gfim="lancar">Lançar um gasto</button>
         <button type="button" class="btn big" data-gfim="fatura">Subir uma fatura</button>
       </div>
-      <p class="src center">A leitura da fatura é só para o PDF do Santander, por enquanto.</p>
+      <p class="src center">PDF, CSV ou OFX do seu banco.</p>
       <button type="button" class="ql" data-gfim="">Só olhar o app</button>
     </section>
   </div>
@@ -442,13 +442,13 @@
   </form>
 </div>
 
-<!-- Importar PDF -->
+<!-- Importar fatura -->
 <div class="dlg" id="d-imp" hidden role="dialog" aria-modal="true" aria-labelledby="d-imp-t">
   <div class="sheet">
     <div class="sheet-h"><h2 id="d-imp-t">Subir fatura</h2><button class="ico" type="button" data-close aria-label="Fechar">×</button></div>
     <div id="imp-step1">
-      <p class="src">Por enquanto, só a fatura do Santander.</p>
-      <label class="btn pri file wide">Escolher PDF<input type="file" id="imp-file" accept="application/pdf,.pdf" hidden></label>
+      <p class="src">PDF, CSV ou OFX do seu banco. O arquivo não sai do celular.</p>
+      <label class="btn pri file wide">Escolher arquivo<input type="file" id="imp-file" hidden></label>
       <form id="imp-pw-f" class="form" hidden>
         <label>Senha do PDF<input id="imp-pw" type="password" autocomplete="off" required></label>
         <p class="src">A senha só abre o arquivo agora. O app não guarda.</p>
@@ -456,13 +456,18 @@
       </form>
     </div>
     <div id="imp-step2" hidden>
-      <div class="kpis">
-        <div class="kpi"><div class="l">Vence em</div><div class="v" id="imp-venc">—</div></div>
-        <div class="kpi"><div class="l">Compras lidas</div><div class="v" id="imp-n">—</div></div>
+      <div class="form2">
+        <label class="inl">Vence em<input type="date" id="imp-venc"></label>
+        <label class="inl" id="imp-card-l">Cartão<select id="imp-card"></select></label>
       </div>
+      <label class="inl" id="imp-fin-l" hidden>4 últimos números do cartão<input id="imp-fin" inputmode="numeric" maxlength="4" autocomplete="off"></label>
       <div class="note" id="imp-check"></div>
+      <details class="more" id="imp-det"><summary id="imp-n"></summary>
+        <p class="src">Toque numa linha para corrigir.</p>
+        <ul class="list" id="imp-list"></ul>
+        <button class="btn sm" type="button" id="imp-add">＋ Compra que faltou</button>
+      </details>
       <div class="plan" id="imp-plan"></div>
-      <details class="more"><summary>Ver o que foi lido</summary><ul class="list" id="imp-list"></ul></details>
     </div>
     <p class="msg" id="imp-msg" role="status"></p>
     <div class="sheet-f"><button class="btn pri big" type="button" id="imp-ok" hidden>Montar a tabela</button></div>

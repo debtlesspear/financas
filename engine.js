@@ -344,3 +344,28 @@ export function cyclePeriod(k, fech, venc) {
   const de = fech + 1 <= daysIn(prev) ? `${prev}-${pad(fech + 1)}` : `${m0}-01`;
   return { de, ate: `${m0}-${pad(Math.min(fech, daysIn(m0)))}` };
 }
+
+/* ---------- faturas de mais de um banco no mesmo mês ---------- */
+// Cada arquivo importado é uma parte da fatura do mês. As de antes desta versão valem por uma parte só.
+export function partesDe(state, k) {
+  const f = state.fat[k];
+  if (!f || f.fonte !== 'pdf') return [];
+  if (f.partes) return f.partes;
+  const cartoes = [...new Set(state.tx.filter((t) => t.fat === k && t.origem === 'pdf' && t.cartao).map((t) => t.cartao))];
+  return [{ cartoes, venc: f.venc, total: f.total, hash: f.hash, em: f.em, arquivo: f.arquivo }];
+}
+// Cartões do mesmo banco: os que já vieram juntos em alguma fatura.
+export function grupoCartoes(state, cards) {
+  const g = new Set(cards), listas = Object.keys(state.fat).flatMap((k) => partesDe(state, k).map((p) => p.cartoes));
+  for (let n = -1; n !== g.size;) {
+    n = g.size;
+    for (const l of listas) if (l.some((c) => g.has(c))) l.forEach((c) => g.add(c));
+  }
+  return g;
+}
+// Guarda a parte nova no lugar da antiga do mesmo banco. O total do mês é a soma das partes.
+export function juntaParte(state, k, parte, grupo) {
+  const partes = [...partesDe(state, k).filter((p) => !p.cartoes.some((c) => grupo.has(c))), parte];
+  const total = partes.some((p) => p.total == null) ? null : r2(partes.reduce((s, p) => s + p.total, 0));
+  return { venc: partes.map((p) => p.venc).sort()[0], total, fonte: 'pdf', hash: parte.hash, em: parte.em, arquivo: parte.arquivo, partes };
+}

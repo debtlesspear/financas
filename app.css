@@ -206,6 +206,9 @@ button,input,select,textarea{font:inherit;color:var(--fg)}
 .list{list-style:none;margin:0;padding:0}
 .list>li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--line2)}
 .list>li:first-child{border-top:0}
+.list>li.ied{grid-template-columns:minmax(0,1fr)}
+.list>li[data-i]{cursor:pointer}
+.list>li[data-i]:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:10px}
 .list .d{font-weight:700;overflow-wrap:anywhere}
 .list .m{font-size:12.5px;color:var(--muted);grid-column:1}
 .list .x{font-size:14px;font-weight:700;text-align:right;white-space:nowrap;grid-row:1 / span 2;grid-column:2;font-variant-numeric:tabular-nums}
@@ -329,7 +332,9 @@ details.danger>summary{color:var(--neg)}
 .optbody{display:grid;gap:12px;padding:0 0 14px}
 .optbody .oc{background:var(--card)}
 .inl{display:grid;gap:4px;font-size:13px;color:var(--muted);font-weight:700}
-.inl input[type=date]{min-height:40px}
+.inl input[type=date]{min-height:46px}
+#imp-step2,#imp-step2 .inl{min-width:0}
+#imp-step2 .inl+.inl,#imp-step2 .form2+.inl{margin-top:0}
 .wl{font-size:13px;color:var(--muted);font-weight:700;margin-bottom:6px}
 .each{font-size:13.5px;color:var(--muted);margin:6px 0 0;min-height:1em}
 .msg{font-size:14px;color:var(--neg);margin:0;min-height:0}
