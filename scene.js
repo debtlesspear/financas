@@ -46,7 +46,7 @@ function defs(p, S) {
 const STARS = [[40, 40], [96, 120], [170, 30], [230, 96], [268, 22], [350, 70], [384, 140], [20, 150], [130, 70], [310, 180]];
 
 // Paisagem: céu, sol/lua, morros, pinheiros, névoa, lago com reflexo. "S" é a linha da margem.
-function landscape(p, S, extra = '', extraRefl = '') {
+function landscape(p, S, extra = '', extraRefl = '', lake = true) {
   const dy = S - BASE;
   const stars = STARS.map(([x, y], i) => `<circle class="star" cx="${x}" cy="${y}" r="${i % 3 ? 0.9 : 1.3}" style="animation-delay:${(i * 0.7).toFixed(1)}s"/>`).join('');
   const shim = [[150, 18, 40], [236, 30, 28], [96, 40, 22], [292, 46, 36], [190, 58, 24]]
@@ -64,10 +64,11 @@ function landscape(p, S, extra = '', extraRefl = '') {
     <ellipse class="mist m3" cx="230" cy="${BASE - 14}" rx="190" ry="10" filter="url(#${p}blur)"/>
     <path class="p-front" d="${FRONT}"/>
   </g>
+  ${lake ? '' : `<rect class="ground" y="${S}" width="${W}" height="${H - S}"/>`}
   ${extra}
-  <rect y="${S}" width="${W}" height="${H - S}" fill="url(#${p}lake)"/>
+  ${lake ? `<rect y="${S}" width="${W}" height="${H - S}" fill="url(#${p}lake)"/>
   <g clip-path="url(#${p}water)" class="refl"><g transform="translate(0 ${2 * S}) scale(1 -1)"><use href="#${p}trees"/>${extraRefl}</g></g>
-  ${shim}
+  ${shim}` : ''}
   <ellipse class="mist m2" cx="280" cy="${S + 4}" rx="170" ry="12" filter="url(#${p}blur)"/>`;
 }
 
@@ -93,7 +94,7 @@ const view = (p, x, y, w, h, vb = '20 150 360 240') =>
 
 const planks = (y0, y1) => { let s = ''; for (let x = 20; x < W; x += 40) s += `<line class="plank" x1="${x}" y1="${y0}" x2="${x}" y2="${y1}"/>`; return s; };
 
-const svg = (body) => `<svg class="scene-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">${body}</svg>`;
+const svg = (body, cls = '') => `<svg class="scene-svg ${cls}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">${body}</svg>`;
 
 // ---------- as cenas ----------
 function lago(p) {
@@ -184,10 +185,103 @@ function lagoa(p) {
   <ellipse class="sandal" cx="96" cy="295" rx="5" ry="2.2"/><ellipse class="sandal" cx="106" cy="294" rx="5" ry="2.2"/>`);
 }
 
+// ---------- mais cenas ----------
+const fern = (x, y, s = 1, f = false) => `<g class="fern" transform="translate(${x} ${y}) scale(${f ? -s : s} ${s})"><path d="M0 0 C-2 -14 2 -28 12 -38"/><path d="M2 -10 l-9 -4 M3 -16 l-9 -6 M5 -22 l-8 -7 M8 -28 l-6 -7 M3 -12 l8 -6 M5 -18 l8 -8 M8 -25 l7 -7"/></g>`;
+const shroom = (x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})"><path class="stem" d="M-3 0 v-10 q3 -2 6 0 v10z"/><path class="cap" d="M-11 -9 a11 9 0 0 1 22 0z"/><circle class="dot" cx="-4" cy="-13" r="1.6"/><circle class="dot" cx="4" cy="-14" r="1.3"/><circle class="dot" cx="0" cy="-10.5" r="1.1"/></g>`;
+const lantern = (x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})"><rect class="wood2" x="-1.5" y="-40" width="3" height="40"/><path class="wood2" d="M-1.5 -40 h10 v3 h-10z"/><rect class="wood2" x="4" y="-37" width="9" height="12" rx="1.5"/><rect class="win lamp" x="5.5" y="-35" width="6" height="8" rx="1"/></g>
+  <circle class="lamp-glow" cx="${x + 8.5 * s}" cy="${y - 31 * s}" r="${26 * s}" fill="url(#${'{{p}}'}warm)"/>`;
+const withP = (str, p) => str.split('{{p}}').join(p);
+
+function fogueira(p) {
+  const S = 300;
+  const sparks = [[-8, 0], [6, 0.8], [0, 1.6], [10, 2.4], [-12, 3.1]].map(([dx, d]) => `<circle class="spark" cx="${200 + dx}" cy="344" r="1.3" style="animation-delay:${d}s"/>`).join('');
+  return svg(`${landscape(p, S, '', '', false)}${flies(S)}
+  ${fern(36, 390, 1.3)}${fern(372, 392, 1.2, true)}
+  <circle class="fire-glow" cx="200" cy="350" r="120" fill="url(#${p}warm)"/>
+  <ellipse class="ground2" cx="200" cy="372" rx="70" ry="10"/>
+  <g transform="translate(110 368)"><rect class="bark" x="-22" y="-16" width="44" height="16" rx="3"/><ellipse class="ring" cx="0" cy="-16" rx="22" ry="5"/></g>
+  <g transform="translate(300 372)"><rect class="bark" x="-20" y="-14" width="40" height="14" rx="3"/><ellipse class="ring" cx="0" cy="-14" rx="20" ry="4.5"/></g>
+  <path class="bark" d="M168 372 l60 -14 l3 8 l-60 14z"/><path class="bark" d="M232 372 l-60 -14 l-3 8 l60 14z"/>
+  <g class="fire">${['M188 366 c-12 -8 -12 -26 0 -44 c12 18 12 36 0 44z', 'M212 366 c-12 -8 -12 -26 0 -44 c12 18 12 36 0 44z', 'M200 366 c-14 -10 -14 -32 0 -54 c14 22 14 44 0 54z'].map((d, i) => `<path class="flame" style="animation-delay:${i * 0.3}s" d="${d}"/>`).join('')}</g>
+  ${sparks}`, 'clearing');
+}
+function neve(p) {
+  const flakes = Array.from({ length: 26 }, (_, i) => { const r = rnd(500 + i); return `<circle class="flake" cx="${Math.round(r() * W)}" cy="${Math.round(r() * 200)}" r="${(1 + r() * 1.6).toFixed(1)}" style="animation-delay:-${(r() * 9).toFixed(1)}s;animation-duration:${(7 + r() * 6).toFixed(1)}s"/>`; }).join('');
+  return svg(`${landscape(p, BASE, cabin(84, BASE, true), cabin(84, BASE, false))}
+  <path class="snow" d="M0 330 q60 -8 120 0 t140 -2 t140 2 V410 H0z" opacity=".0"/>
+  <path class="snowcap" d="M62 ${BASE - 46} L84 ${BASE - 64} L106 ${BASE - 46} q-22 4 -44 0z"/>
+  ${flakes}`, 'snowy');
+}
+function chuva(p) {
+  const drops = Array.from({ length: 34 }, (_, i) => { const r = rnd(900 + i); return `<line class="rain" x1="${Math.round(40 + r() * 320)}" y1="${Math.round(170 + r() * 150)}" x2="${Math.round(36 + r() * 320)}" y2="${Math.round(186 + r() * 150)}" style="animation-delay:-${(r() * 1.2).toFixed(2)}s"/>`; }).join('');
+  const beads = [[90, 230], [140, 290], [250, 250], [300, 300], [190, 214], [330, 226]].map(([x, y], i) => `<circle class="bead" cx="${x}" cy="${y}" r="2.4" style="animation-delay:${i * 1.1}s"/>`).join('');
+  return svg(`${defs(p, BASE)}
+  <clipPath id="${p}glass"><rect x="52" y="194" width="296" height="144"/></clipPath>
+  <rect class="wall" width="${W}" height="${H}"/>
+  ${planks(0, H)}
+  ${view(p + 'w', 52, 194, 296, 144, '0 170 400 200')}
+  <g clip-path="url(#${p}glass)"><rect class="rainfog" x="52" y="194" width="296" height="144"/>${drops}${beads}</g>
+  <rect class="frame" x="48" y="190" width="304" height="152" rx="3"/>
+  <path class="bar" d="M200 190 V342 M48 266 H352"/>
+  <rect class="wood" x="34" y="340" width="332" height="12" rx="3"/>
+  <path class="blanket" d="M64 352 h96 v26 q-12 8 -24 0 q-12 -8 -24 0 q-12 8 -24 0 q-12 -8 -24 0z"/>
+  <g transform="translate(300 340)"><path class="pot" d="M-10 -14 h20 l-3 14 h-14z"/><path class="leaf" d="M0 -14 c-12 -8 -14 -20 -6 -26 c2 8 6 16 6 26 c0 -10 4 -18 9 -22 c5 8 2 18 -9 22z"/></g>
+  <g transform="translate(232 340)"><path class="mug" d="M-6 -16 h16 v10 a6 6 0 0 1 -6 6 h-4 a6 6 0 0 1 -6 -6z"/><path class="mug-h" d="M10 -13 a4 4 0 0 1 0 7"/>${steam(0, -18)}</g>`);
+}
+function barco(p) {
+  const S = 280;
+  const rip = [0, 1.6].map((d) => `<ellipse class="rip" cx="214" cy="344" rx="40" ry="5" style="animation-delay:${d}s"/>`).join('');
+  return svg(`${landscape(p, S, cabin(330, S, true), cabin(330, S, false))}${flies(S)}
+  ${rip}
+  <g class="bob">
+    <path class="canoe" d="M160 336 q54 14 108 0 q-6 10 -18 12 h-72 q-12 -2 -18 -12z"/>
+    <path class="canoe-in" d="M168 337 q46 9 92 0"/>
+    <circle class="swim" cx="226" cy="320" r="6"/><path class="rower" d="M218 336 q2 -12 8 -12 q6 0 8 12z"/>
+    <path class="paddle" d="M240 314 L268 356"/><ellipse class="paddle-b" cx="270" cy="359" rx="3" ry="6" transform="rotate(-34 270 359)"/>
+  </g>`, 'dusk');
+}
+function rede(p) {
+  const bulbs = [70, 110, 150, 200, 250, 290, 330].map((x, i) => { const y = 214 + Math.round(18 * Math.sin(Math.PI * (x - 40) / 320)); return `<circle class="win bulb" cx="${x}" cy="${y}" r="3" style="animation-delay:${i * 0.5}s"/>`; }).join('');
+  return svg(`${landscape(p, 320, '', '', true)}${flies(320)}
+  <path class="wire" d="M40 206 Q200 246 360 206"/>
+  ${bulbs}
+  <rect class="bark" x="20" y="150" width="22" height="260"/><rect class="bark" x="358" y="150" width="22" height="260"/>
+  <path class="moss" d="M20 300 q11 -8 22 0 v12 h-22z M358 270 q11 -8 22 0 v12 h-22z"/>
+  <g class="sway"><path class="rope" d="M42 280 L96 312 M358 280 L304 312"/>
+  <path class="hammock" d="M90 308 Q200 372 310 308 Q200 352 90 308z"/>
+  <path class="stripe2" d="M110 318 Q200 362 290 318"/>
+  <rect class="book1" x="186" y="330" width="22" height="7" rx="1.5" transform="rotate(-6 197 333)"/></g>`);
+}
+function trilha(p) {
+  const S = 300;
+  return svg(`${landscape(p, S, '', '', false)}${flies(S)}
+  <path class="trail" d="M170 410 C190 380 150 360 196 340 C230 326 206 312 214 302 L220 302 C226 314 250 330 214 346 C180 362 236 384 250 410z"/>
+  ${withP(lantern(160, 382, 1.2) + lantern(244, 350, 0.9) + lantern(196, 318, 0.6), p)}
+  ${shroom(110, 396, 1.1)}${shroom(126, 400, .7)}${shroom(300, 378, .9)}
+  ${fern(60, 410, 1.4)}${fern(350, 410, 1.5, true)}${fern(280, 392, .9)}`, 'clearing');
+}
+function musgo(p) {
+  return svg(`${landscape(p, 290, '', '', false)}${flies(290)}
+  <g class="blurbg"></g>
+  <path class="bark" d="M-10 330 h330 a26 26 0 0 1 0 52 h-330z"/>
+  <ellipse class="ring" cx="320" cy="356" rx="18" ry="26"/><ellipse class="ring2" cx="320" cy="356" rx="10" ry="15"/>
+  <path class="moss" d="M-10 334 c20 -14 40 -2 60 -10 c22 -8 34 4 56 -4 c24 -8 40 6 62 -2 c20 -8 40 2 60 -6 c18 -6 30 4 44 0 v14 h-282z"/>
+  ${shroom(92, 330, 1.3)}${shroom(112, 330, .8)}${shroom(232, 328, 1)}
+  ${fern(40, 410, 1.5)}${fern(368, 410, 1.6, true)}
+  <path class="moss" d="M0 396 c40 -10 80 4 120 -2 c50 -8 90 6 140 0 c50 -6 90 4 140 -2 v18 h-400z"/>`, 'clearing');
+}
+
 export const SCENES = {
-  lago: { nome: 'Cabana no lago', mood: 'auto', svg: lago },
-  varanda: { nome: 'Café na varanda', mood: 'auto', svg: varanda },
-  dentro: { nome: 'Dentro da cabana', mood: 'auto', svg: dentro },
-  cha: { nome: 'Chá à noite', mood: 'night', svg: cha },
-  lagoa: { nome: 'Banho na lagoa', mood: 'auto', svg: lagoa },
+  lago: { nome: 'Lago', mood: 'auto', svg: lago },
+  varanda: { nome: 'Varanda', mood: 'auto', svg: varanda },
+  dentro: { nome: 'Lareira', mood: 'auto', svg: dentro },
+  cha: { nome: 'Chá', mood: 'night', svg: cha },
+  lagoa: { nome: 'Lagoa', mood: 'auto', svg: lagoa },
+  fogueira: { nome: 'Fogueira', mood: 'night', svg: fogueira },
+  neve: { nome: 'Inverno', mood: 'auto', svg: neve },
+  chuva: { nome: 'Chuva', mood: 'auto', svg: chuva },
+  barco: { nome: 'Canoa', mood: 'auto', svg: barco },
+  rede: { nome: 'Rede', mood: 'auto', svg: rede },
+  trilha: { nome: 'Trilha', mood: 'night', svg: trilha },
+  musgo: { nome: 'Musgo', mood: 'auto', svg: musgo },
 };

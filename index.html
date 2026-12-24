@@ -17,9 +17,10 @@
 <link rel="apple-touch-icon" href="icons/moeda-180.png">
 <link rel="preload" href="fonts/fraunces-latin-full-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="app.css">
-<script>try{var t=(JSON.parse(localStorage.getItem('financas.v1')||'{}').cfg||{}).tema;if(t==='claro'||t==='escuro'){document.documentElement.dataset.theme=t==='claro'?'light':'dark';document.querySelectorAll('meta[name=theme-color]').forEach(function(m){m.content=t==='claro'?'#F8F5EF':'#191D1A'})}}catch(e){}</script>
+<script>try{var c=(JSON.parse(localStorage.getItem('financas.v1')||'{}').cfg||{}),t=c.tema,r=document.documentElement;if(t==='claro'||t==='escuro'){r.dataset.theme=t==='claro'?'light':'dark';document.querySelectorAll('meta[name=theme-color]').forEach(function(m){m.content=t==='claro'?'#F8F5EF':'#191D1A'})}if(c.cor&&c.cor!=='salvia')r.dataset.accent=c.cor;if(c.fundo===false)r.classList.add('sem-fundo');if(c.movimento===false)r.classList.add('calmo')}catch(e){}</script>
 </head>
 <body>
+<div id="bg" class="scene" aria-hidden="true"></div>
 <div class="wrap">
   <div class="toast" id="flash" role="status" hidden></div>
 
@@ -100,17 +101,8 @@
     <!-- MAIS -->
     <section class="tab" id="t-mais" hidden>
       <div id="m-menu">
-        <header class="top"><h1>Mais</h1></header>
-        <nav class="menu" aria-label="Mais opções">
-          <button type="button" data-m="orc"><span class="mi t-butter">🎯</span><span><b>Orçamento</b><small>limite por categoria</small></span></button>
-          <button type="button" data-m="prev"><span class="mi t-sky">📈</span><span><b>Previsão do saldo</b><small>como o mês deve fechar</small></span></button>
-          <button type="button" data-m="parc"><span class="mi t-lav">📦</span><span><b>Parcelas</b><small>o que ainda vem nas próximas faturas</small></span></button>
-          <button type="button" data-m="ass"><span class="mi t-rose">📺</span><span><b>Assinaturas</b><small>o que dá para cancelar</small></span></button>
-          <button type="button" data-m="cart"><span class="mi t-sky">💳</span><span><b>Cartões</b><small>nomes, de quem é cada um, quais aparecem no lançamento</small></span></button>
-          <button type="button" data-m="cat"><span class="mi t-peach">🏷️</span><span><b>Categorias</b><small>renomear, criar, apagar</small></span></button>
-          <button type="button" data-m="look"><span class="mi t-mint">🌿</span><span><b>Personalizar</b><small>cena da tela inicial, tema, abas e molduras</small></span></button>
-          <button type="button" data-m="aj"><span class="mi t-sage">⚙️</span><span><b>Ajustes</b><small>você, pessoas, Pix e backup</small></span></button>
-        </nav>
+        <header class="top"><h1>Mais</h1><button type="button" class="pill" id="m-edit" aria-pressed="false">Editar</button></header>
+        <nav class="menu" id="m-list" aria-label="Mais opções"></nav>
         <div class="src center" id="a-ver"></div>
       </div>
 
@@ -217,10 +209,19 @@
           <ul class="list" id="a-regras"></ul>
         </div>
       </div>
+      <div class="pane" id="p-inv" hidden>
+        <header class="top"><button class="ico" type="button" data-back aria-label="Voltar">‹</button><h1>Investimentos</h1><button class="ico" type="button" id="i-add" aria-label="Adicionar investimento">+</button></header>
+        <div class="hero left"><div class="l">Patrimônio</div><div class="big" id="i-tot">R$ 0,00</div><div class="s" id="i-s"></div></div>
+        <div class="alloc" id="i-bar"></div>
+        <div class="alloc-leg" id="i-leg"></div>
+        <ul class="entries" id="i-list"></ul>
+        <div class="empty glass" id="i-empty" hidden><div class="e-ic">🌱</div><b>Nada plantado ainda</b><button class="btn pri" type="button" data-iadd>Adicionar</button></div>
+      </div>
+
       <div class="pane" id="p-look" hidden>
         <header class="top"><button class="ico" type="button" data-back aria-label="Voltar">‹</button><h1>Personalizar</h1></header>
         <div class="card">
-          <h2 class="h">Cena da tela inicial</h2>
+          <h2 class="h">Cena</h2>
           <div class="cenas" id="l-cenas"></div>
         </div>
         <div class="card">
@@ -230,22 +231,29 @@
             <label><input type="radio" name="a-tema" value="claro"><span>Claro</span></label>
             <label><input type="radio" name="a-tema" value="escuro"><span>Escuro</span></label>
           </div>
-          <p class="lead" style="margin:10px 0 0">Automático acompanha o iPhone.</p>
         </div>
         <div class="card">
-          <h2 class="h">Abas da barra</h2>
-          <p class="lead">Ligue as que quiser (até 5) e use ↑ para mudar a ordem. "Mais" fica sempre: é por onde se chega ao resto.</p>
+          <h2 class="h">Cor</h2>
+          <div class="swatches" id="l-cor" role="radiogroup" aria-label="Cor de destaque"></div>
+        </div>
+        <div class="card">
+          <ul class="abaslist">
+            <li><span>🌫️</span><span>Bosque ao fundo</span><span></span><input type="checkbox" class="sw" id="l-fundo" aria-label="Bosque ao fundo"></li>
+            <li><span>🍃</span><span>Movimento nas cenas</span><span></span><input type="checkbox" class="sw" id="l-mov" aria-label="Movimento nas cenas"></li>
+          </ul>
+        </div>
+        <div class="card">
+          <h2 class="h">Barra de abas</h2>
           <ul class="abaslist" id="l-abas"></ul>
         </div>
         <div class="card">
-          <h2 class="h">Moldura das fotos</h2>
+          <h2 class="h">Molduras</h2>
           <div class="seg" id="l-mold" role="radiogroup" aria-label="Moldura">
             <label><input type="radio" name="l-mold" value="circulo"><span>Círculo</span></label>
             <label><input type="radio" name="l-mold" value="folha"><span>Folha</span></label>
             <label><input type="radio" name="l-mold" value="polaroid"><span>Polaroid</span></label>
           </div>
           <div class="moldprev" id="l-mold-prev"></div>
-          <p class="lead" style="margin:10px 0 0">As fotos você põe em Mais › Ajustes › Pessoas.</p>
         </div>
       </div>
 
@@ -265,7 +273,7 @@
         </div>
         <div class="card">
           <h2 class="h">Pessoas</h2>
-          <p class="lead">Quem divide compras com você. Toque na bolinha para pôr uma foto; ↑ muda a ordem. O WhatsApp é opcional.</p>
+          
           <ul class="people" id="a-pessoas"></ul>
           <form id="a-pes-f" class="form inline">
             <label>Pessoa nova<input id="a-pes" autocomplete="off" placeholder="nome"></label>
@@ -292,12 +300,36 @@
 
 <nav class="tabs" id="tabs" aria-label="Abas"></nav>
 
+<!-- Investimento -->
+<div class="dlg" id="d-inv" hidden role="dialog" aria-modal="true" aria-label="Investimento">
+  <form class="sheet form" id="inv-f" novalidate>
+    <div class="sheet-h"><h2 id="inv-t">Investimento</h2><button class="ico" type="button" data-close aria-label="Fechar">×</button></div>
+    <label>Nome<input id="inv-nome" autocomplete="off" maxlength="40" required></label>
+    <label>Tipo<select id="inv-tipo"></select></label>
+    <div class="form2">
+      <label>Aplicado<input id="inv-apl" inputmode="decimal" autocomplete="off" placeholder="0,00"></label>
+      <label>Vale hoje<input id="inv-atu" inputmode="decimal" autocomplete="off" placeholder="0,00"></label>
+    </div>
+    <div class="sheet-f"><button class="btn" type="button" id="inv-del">Apagar</button><button class="btn pri" type="submit" style="flex:1">Salvar</button></div>
+  </form>
+</div>
+
+<!-- Ajustar foto -->
+<div class="dlg" id="d-crop" hidden role="dialog" aria-modal="true" aria-label="Ajustar foto">
+  <div class="sheet">
+    <div class="sheet-h"><h2>Ajustar foto</h2><button class="ico" type="button" data-close aria-label="Fechar">×</button></div>
+    <div class="crop" id="crop-v"><img id="crop-img" alt="" draggable="false"></div>
+    <input type="range" id="crop-z" min="1" max="4" step="0.01" value="1" aria-label="Zoom">
+    <div class="sheet-f"><button class="btn pri" type="button" id="crop-ok" style="flex:1">Usar</button></div>
+  </div>
+</div>
+
 <!-- Escolher ícone de categoria -->
 <div class="dlg" id="d-emo" hidden role="dialog" aria-modal="true" aria-label="Escolher ícone">
   <div class="sheet">
     <div class="sheet-h"><h2 id="emo-t">Ícone</h2><button class="ico" type="button" data-close aria-label="Fechar">×</button></div>
     <div class="emogrid" id="emo-g"></div>
-    <label class="emo-own">Ou digite qualquer emoji<input id="emo-in" maxlength="8" autocomplete="off" enterkeyhint="done"></label>
+    <label class="emo-own">Outro<input id="emo-in" maxlength="8" autocomplete="off" enterkeyhint="done"></label>
   </div>
 </div>
 

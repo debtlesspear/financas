@@ -1,5 +1,5 @@
 // Guarda o app no aparelho para abrir sem internet. Os dados ficam no localStorage, não aqui.
-const CACHE = 'financas-2.9.0';
+const CACHE = 'financas-3.0.0';
 const FILES = [
   './', 'index.html', 'app.css', 'app.js', 'engine.js', 'parser.js', 'scene.js', 'manifest.webmanifest',
   'icons/moeda.svg', 'icons/moeda-192.png', 'icons/moeda-512.png', 'icons/moeda-180.png',

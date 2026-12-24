@@ -5,7 +5,7 @@ import {
   parcelProjection, recorrentes, fatTotal, forecast, matchRows,
 } from './engine.js';
 
-const VERSION = '2.9.0';
+const VERSION = '3.0.0';
 const KEY = 'financas.v1';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -27,6 +27,7 @@ const blank = () => ({
   cfg: { cats: DEFAULT_CATS.map((c) => ({ ...c })), catAlias: {}, eu: '', fech: 28, venc: 6, pix: '', fones: {}, favCartoes: [], pessoas: [], cartoes: {}, regras: [], orc: {}, rec: [], saldo: null, saldoEm: null, cortes: {}, pagos: {}, backupEm: null },
   fat: {},
   tx: [],
+  inv: [],
 });
 let S = load();
 try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* sem espaço: segue só na memória */ }
@@ -149,6 +150,9 @@ function contaAte(el, v) {
 function aplicaTema() {
   const t = S.cfg.tema || 'auto', root = document.documentElement;
   if (t === 'auto') delete root.dataset.theme; else root.dataset.theme = t === 'claro' ? 'light' : 'dark';
+  if (S.cfg.cor && S.cfg.cor !== 'salvia') root.dataset.accent = S.cfg.cor; else delete root.dataset.accent;
+  root.classList.toggle('sem-fundo', S.cfg.fundo === false);
+  root.classList.toggle('calmo', S.cfg.movimento === false);
   $$('meta[name=theme-color]').forEach((m) => { m.content = t === 'auto' ? (m.media.includes('dark') ? '#191D1A' : '#F8F5EF') : (t === 'claro' ? '#F8F5EF' : '#191D1A'); });
 }
 function go(t, sub = '') {
@@ -162,8 +166,8 @@ function go(t, sub = '') {
   history.replaceState(null, '', '#' + t + (t === 'mais' && mPane ? '/' + mPane : ''));
 }
 const ICO = {
-  hoje: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
-  mais: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
+  hoje: '<rect x="2.5" y="12" width="16" height="7.5" rx="3.75"/><ellipse cx="18.5" cy="15.75" rx="2.6" ry="3.75"/><path d="M5 12c.8-1.8 2.6-2 3.6-.8 1-1.4 3-1.4 3.8 0 1-1.2 2.8-1 3.4.8"/><path d="M9.5 9.5c0-2 1.2-3.2 2.8-3.4M12.3 6.1c.2 1.4-.4 2.4-1.6 2.8"/>',
+  mais: '<circle cx="12" cy="12" r="3"/><path d="M12 2.8l1.3 2.4 2.6-.8.8 2.6 2.4 1.3-1 2.5 1.9 1.8-1.9 1.8 1 2.5-2.4 1.3-.8 2.6-2.6-.8L12 21.2l-1.3-2.4-2.6.8-.8-2.6-2.4-1.3 1-2.5L4 12l1.9-1.8-1-2.5 2.4-1.3.8-2.6 2.6.8z"/>',
   fatura: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/>',
   rateio: '<circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2.5 19c.6-3.2 2.9-5 5.5-5s4.9 1.8 5.5 5M13.5 15.2c.9-.8 2.1-1.2 3.5-1.2 2.3 0 4 1.5 4.5 5"/>',
   orc: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8"/>',
@@ -173,9 +177,10 @@ const ICO = {
   cart: '<rect x="3" y="5" width="18" height="14" rx="2"/><rect x="6" y="9" width="4" height="3" rx=".5"/><path d="M6 15h5"/>',
   cat: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="7.5" r="1.3"/>',
   look: '<path d="M5 19c0-8 6-14 14-14 0 8-6 14-14 14z"/><path d="M5 19l7-7"/>',
-  aj: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+  aj: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+  inv: '<path d="M12 21v-8"/><path d="M12 13c-4.2 0-6.5-2.6-6.5-6.5 4.2 0 6.5 2.6 6.5 6.5zM12 11c0-3.8 2.2-6.5 6.5-6.5 0 3.8-2.2 6.5-6.5 6.5z"/><path d="M7 21h10"/>',
 };
-const ABAS = { hoje: 'Meu mês', fatura: 'Fatura', rateio: 'Dividir', mais: 'Mais', orc: 'Orçamento', prev: 'Previsão', parc: 'Parcelas', ass: 'Assinaturas', cart: 'Cartões', cat: 'Categorias', look: 'Visual', aj: 'Ajustes' };
+const ABAS = { hoje: 'Meu mês', fatura: 'Fatura', rateio: 'Dividir', mais: 'Mais', orc: 'Orçamento', prev: 'Previsão', parc: 'Parcelas', ass: 'Assinaturas', cart: 'Cartões', cat: 'Categorias', inv: 'Investir', look: 'Visual', aj: 'Ajustes' };
 const PRINC = ['hoje', 'fatura', 'rateio', 'mais'];
 const abasOn = () => { const a = (S.cfg.abas || ['hoje', 'mais', 'fatura', 'rateio']).filter((k) => ABAS[k]); if (!a.includes('mais')) a.push('mais'); return a; };
 const svgIco = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICO[k]}</svg>`;
@@ -263,7 +268,8 @@ $('#h-alert').addEventListener('click', (e) => {
 function pintaCena() {
   const id = SCENES[S.cfg.cena] ? S.cfg.cena : 'lago';
   $('#h-scene').classList.toggle('sc-night', SCENES[id].mood === 'night');
-  if (pintaCena.id !== id) { $('#h-art').innerHTML = SCENES[id].svg('h'); pintaCena.id = id; }
+  $('#bg').classList.toggle('sc-night', SCENES[id].mood === 'night');
+  if (pintaCena.id !== id) { $('#h-art').innerHTML = SCENES[id].svg('h'); $('#bg').innerHTML = SCENES[id].svg('b'); pintaCena.id = id; }
 }
 function rHoje() {
   pintaCena();
@@ -880,13 +886,46 @@ async function resumoImg(p, o, k) {
 }
 
 /* ================= MAIS ================= */
+const MAIS = {
+  orc: ['🎯', 'Orçamento', 'butter'], prev: ['📈', 'Previsão', 'sky'], parc: ['📦', 'Parcelas', 'lav'], ass: ['📺', 'Assinaturas', 'rose'],
+  inv: ['🌱', 'Investimentos', 'mint'], cart: ['💳', 'Cartões', 'sky'], cat: ['🏷️', 'Categorias', 'peach'], look: ['🌿', 'Personalizar', 'sage'], aj: ['🎛️', 'Ajustes', 'sand'],
+};
+const FIXOS = ['look', 'aj'];
+let mEdit = false;
+function maisOrdem() {
+  const o = (S.cfg.maisOrdem || []).filter((k) => MAIS[k]);
+  return [...o, ...Object.keys(MAIS).filter((k) => !o.includes(k))];
+}
+function rMenu() {
+  const oc = S.cfg.maisOcultas || [], ic = S.cfg.maisIcones || {};
+  const lista = maisOrdem().filter((k) => mEdit || !oc.includes(k));
+  $('#m-edit').textContent = mEdit ? 'OK' : 'Editar';
+  $('#m-edit').setAttribute('aria-pressed', mEdit);
+  $('#m-list').classList.toggle('editing', mEdit);
+  $('#m-list').innerHTML = lista.map((k, i) => {
+    const [e, n, t] = MAIS[k], off = oc.includes(k);
+    return `<button type="button" data-mk="${k}" class="${off ? 'off' : ''}"><span class="mi t-${t}" ${mEdit ? 'data-mic' : ''}>${esc(ic[k] || e)}</span><span><b>${n}</b></span>`
+      + (mEdit ? `<span class="mctl">${FIXOS.includes(k) ? '' : `<span class="mbtn" data-mhide role="button" aria-label="${off ? 'Mostrar' : 'Esconder'} ${n}">${off ? '◌' : '●'}</span>`}<span class="mbtn" data-mup role="button" aria-label="Subir ${n}" ${i ? '' : 'aria-disabled="true"'}>↑</span></span>` : '<span class="chev">›</span>')
+      + '</button>';
+  }).join('');
+}
+$('#m-edit').addEventListener('click', () => { mEdit = !mEdit; rMenu(); });
+$('#m-list').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-mk]'); if (!b) return;
+  const k = b.dataset.mk;
+  if (!mEdit) { go('mais', k); return; }
+  if (e.target.closest('[data-mup]')) { const o = maisOrdem(), i = o.indexOf(k); if (i > 0) { [o[i - 1], o[i]] = [o[i], o[i - 1]]; S.cfg.maisOrdem = o; save(); rMenu(); } return; }
+  if (e.target.closest('[data-mhide]')) { const oc = new Set(S.cfg.maisOcultas || []); oc.has(k) ? oc.delete(k) : oc.add(k); S.cfg.maisOcultas = [...oc]; save(); rMenu(); return; }
+  if (e.target.closest('[data-mic]')) { const ic = S.cfg.maisIcones || (S.cfg.maisIcones = {}); escolheEmo(MAIS[k][1], ic[k] || MAIS[k][0], (em) => { ic[k] = em; save(); rMenu(); }); }
+});
 function rMais() {
   if ((rMais._p ?? null) !== mPane) entra($('#t-mais'));
   rMais._p = mPane;
   $('#m-menu').hidden = !!mPane;
-  for (const p of ['orc', 'prev', 'parc', 'ass', 'cart', 'cat', 'look', 'aj']) $('#p-' + p).hidden = mPane !== p;
+  if (!mPane) rMenu();
+  for (const p of ['orc', 'prev', 'parc', 'ass', 'inv', 'cart', 'cat', 'look', 'aj']) $('#p-' + p).hidden = mPane !== p;
   $('#a-ver').textContent = `Finanças ${VERSION} · dados só neste aparelho`;
-  if (mPane) ({ orc: rOrc, prev: rPrev, parc: rParc, ass: rAss, cart: rAjustes, cat: rCats, look: rLook, aj: rAjustes })[mPane]?.();
+  if (mPane) ({ orc: rOrc, prev: rPrev, parc: rParc, ass: rAss, cart: rAjustes, cat: rCats, inv: rInv, look: rLook, aj: rAjustes })[mPane]?.();
 }
 function barRows(el, rows) {
   const m = Math.max(1, ...rows.map((r) => Math.abs(r.v)));
@@ -1072,7 +1111,60 @@ function rAss() {
 
 /* ---------- ajustes ---------- */
 $('#a-tema').addEventListener('change', (e) => { S.cfg.tema = e.target.value; save(); aplicaTema(); });
+const CORES = { salvia: '#7FB592', musgo: '#8FAE5E', lavanda: '#A99BDB', pessego: '#EBA987', ceu: '#86B3D6', rosa: '#E09AAE' };
+$('#l-cor').addEventListener('click', (e) => { const b = e.target.closest('[data-cor]'); if (!b) return; S.cfg.cor = b.dataset.cor; save(); aplicaTema(); rLook(); });
+$('#l-fundo').addEventListener('change', (e) => { S.cfg.fundo = e.target.checked; save(); aplicaTema(); });
+$('#l-mov').addEventListener('change', (e) => { S.cfg.movimento = e.target.checked; save(); aplicaTema(); });
+/* ================= INVESTIMENTOS ================= */
+const TIPOS = { 'Renda fixa': 'sage', Tesouro: 'sky', FIIs: 'butter', 'Ações': 'lav', Cripto: 'peach', Outros: 'sand' };
+let invId = null;
+function rInv() {
+  const L = S.inv || (S.inv = []);
+  const tot = sum(L, (i) => i.atual), apl = sum(L, (i) => i.aplicado), dif = r2(tot - apl);
+  contaAte($('#i-tot'), tot);
+  $('#i-s').textContent = L.length ? `${brl(apl)} aplicado · ${dif >= 0 ? '+' : ''}${brl(dif)}${apl ? ` (${(dif / apl * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%)` : ''}` : '';
+  $('#i-empty').hidden = !!L.length; $('#i-list').hidden = !L.length; $('#i-bar').hidden = !L.length; $('#i-leg').hidden = !L.length;
+  const por = {}; for (const i of L) por[i.tipo] = (por[i.tipo] || 0) + i.atual;
+  const tipos = Object.keys(TIPOS).filter((t) => por[t] > 0);
+  $('#i-bar').innerHTML = tipos.map((t) => `<i class="t-${TIPOS[t]}" style="flex:${por[t]}"></i>`).join('');
+  $('#i-leg').innerHTML = tipos.map((t) => `<span class="t-${TIPOS[t]}"><i></i>${t} <b>${Math.round(por[t] / tot * 100)}%</b></span>`).join('');
+  $('#i-list').innerHTML = [...L].sort((a, b) => b.atual - a.atual).map((i) => {
+    const d = r2(i.atual - i.aplicado), p = i.aplicado ? d / i.aplicado * 100 : 0;
+    return `<li data-inv="${i.id}" tabindex="0"><span class="d">${esc(i.nome)}</span><span class="m">${esc(i.tipo)}</span><span class="x">${brl(i.atual)}<small class="${d >= 0 ? 'pos' : 'neg'}">${d >= 0 ? '+' : ''}${p.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%</small></span></li>`;
+  }).join('');
+}
+function abreInv(id) {
+  invId = id; const i = (S.inv || []).find((x) => x.id === id);
+  $('#inv-t').textContent = i ? i.nome : 'Novo investimento';
+  $('#inv-tipo').innerHTML = Object.keys(TIPOS).map((t) => `<option>${t}</option>`).join('');
+  $('#inv-nome').value = i?.nome || ''; $('#inv-tipo').value = i?.tipo || 'Renda fixa';
+  const nf = (v) => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  $('#inv-apl').value = i ? nf(i.aplicado) : ''; $('#inv-atu').value = i ? nf(i.atual) : '';
+  $('#inv-del').hidden = !i; $('#d-inv').hidden = false;
+}
+$('#i-add').addEventListener('click', () => abreInv(null));
+$('#p-inv').addEventListener('click', (e) => { if (e.target.closest('[data-iadd]')) { abreInv(null); return; } const li = e.target.closest('[data-inv]'); if (li) abreInv(li.dataset.inv); });
+$('#inv-f').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const nome = $('#inv-nome').value.trim(), apl = parseBRL($('#inv-apl').value || '0'), atuRaw = $('#inv-atu').value.trim();
+  const atu = atuRaw ? parseBRL(atuRaw) : apl;
+  if (!nome) { flash('Dê um nome.', 'bad'); return; }
+  if (Number.isNaN(apl) || Number.isNaN(atu)) { flash('Valor inválido.', 'bad'); return; }
+  const L = S.inv || (S.inv = []); let i = L.find((x) => x.id === invId);
+  if (!i) { i = { id: newId(), em: todayStr() }; L.push(i); }
+  Object.assign(i, { nome, tipo: $('#inv-tipo').value, aplicado: r2(apl), atual: r2(atu), atualizado: todayStr() });
+  save(); $('#d-inv').hidden = true; rInv();
+});
+$('#inv-del').addEventListener('click', () => {
+  const L = S.inv, k = L.findIndex((x) => x.id === invId); if (k < 0) return;
+  const [x] = L.splice(k, 1); save(); $('#d-inv').hidden = true; rInv();
+  flash(`${x.nome} apagado.`, 'ok', () => { L.splice(k, 0, x); save(); rInv(); });
+});
 function rLook() {
+  const cor = S.cfg.cor || 'salvia';
+  $('#l-cor').innerHTML = Object.entries(CORES).map(([k, v]) => `<button type="button" class="swatch" data-cor="${k}" aria-pressed="${k === cor}" aria-label="${k}" style="--c:${v}"></button>`).join('');
+  $('#l-fundo').checked = S.cfg.fundo !== false;
+  $('#l-mov').checked = S.cfg.movimento !== false;
   const tm = $(`#a-tema input[value="${S.cfg.tema || 'auto'}"]`); if (tm) tm.checked = true;
   const cena = SCENES[S.cfg.cena] ? S.cfg.cena : 'lago';
   if (rLook.cena !== cena || !$('#l-cenas').children.length) {
@@ -1095,7 +1187,6 @@ $('#l-cenas').addEventListener('click', (e) => {
   S.cfg.cena = b.dataset.cena; save();
   $$('#l-cenas [data-cena]').forEach((x) => x.setAttribute('aria-pressed', x === b));
   rLook.cena = S.cfg.cena;
-  flash(`Cena: ${SCENES[S.cfg.cena].nome}.`);
 });
 $('#l-abas').addEventListener('click', (e) => {
   const b = e.target.closest('[data-aup]'); if (!b) return;
@@ -1119,7 +1210,7 @@ function rAjustes() {
   $('#a-pessoas').innerHTML = pessoas().map((p, i) => '<li>' + avHtml(p, ab, 'label', `aria-label="Foto de ${esc(p)}"`).replace(/<\/label>$/, `<input type="file" accept="image/*" data-foto="${esc(p)}" hidden></label>`)
     + `<span class="nmcol"><b>${esc(p)}${p === S.cfg.eu ? ' (você)' : ''}</b>`
     + (p === S.cfg.eu ? '' : `<input inputmode="tel" autocomplete="off" placeholder="WhatsApp (opcional)" data-fone="${esc(p)}" value="${esc(S.cfg.fones[p] || '')}" aria-label="WhatsApp de ${esc(p)}">`)
-    + (fotos[p] ? `<button type="button" class="ql sm" data-semfoto="${esc(p)}">tirar foto</button>` : '') + '</span>'
+    + (fotos[p] ? `<span class="fotobtns"><button type="button" class="ql sm" data-ajfoto="${esc(p)}">Ajustar</button><button type="button" class="ql sm" data-semfoto="${esc(p)}">Tirar</button></span>` : '') + '</span>'
     + `<button type="button" class="ico sm" data-pup="${i}" aria-label="Subir ${esc(p)}" ${i ? '' : 'disabled'}>↑</button>`
     + (p === S.cfg.eu ? '<span></span>' : `<button class="x" type="button" data-rm="${esc(p)}" aria-label="Remover ${esc(p)}">×</button>`)
     + '</li>').join('') || '<li class="mut">Ninguém ainda.</li>';
@@ -1139,6 +1230,8 @@ function rAjustes() {
 $('#a-pessoas').addEventListener('click', (e) => {
   const up = e.target.closest('[data-pup]');
   if (up) { const l = pessoas(), i = +up.dataset.pup; if (i > 0) { [l[i - 1], l[i]] = [l[i], l[i - 1]]; S.cfg.pessoas = l; save(); rAjustes(); } return; }
+  const aj = e.target.closest('[data-ajfoto]');
+  if (aj) { const p = aj.dataset.ajfoto; abreCrop(p, (S.cfg.fotosOrig || {})[p] || S.cfg.fotos[p]); return; }
   const sf = e.target.closest('[data-semfoto]');
   if (sf) { const p = sf.dataset.semfoto, f = S.cfg.fotos[p]; delete S.cfg.fotos[p]; save(); rAjustes(); flash(`Foto de ${p} tirada.`, 'ok', () => { S.cfg.fotos[p] = f; save(); rAjustes(); }); return; }
   const b = e.target.closest('[data-rm]');
@@ -1146,6 +1239,61 @@ $('#a-pessoas').addEventListener('click', (e) => {
   const p = b.dataset.rm;
   S.cfg.pessoas = S.cfg.pessoas.filter((x) => x !== p); save(); rAjustes();
   flash(`${p} saiu da lista. As compras dela continuam.`, 'ok', () => { S.cfg.pessoas.push(p); save(); rAjustes(); });
+});
+// Foto original reduzida (para poder reajustar depois). Fica só no aparelho.
+function reduzFoto(file) {
+  return new Promise((ok, no) => {
+    const u = URL.createObjectURL(file), im = new Image();
+    im.onload = () => {
+      const k = Math.min(1, 900 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', 0.85));
+    };
+    im.onerror = () => { URL.revokeObjectURL(u); no(new Error('foto')); };
+    im.src = u;
+  });
+}
+// Ajustar foto: arrastar para posicionar, pinça ou barra para o zoom.
+const CR = { p: '', z: 1, x: 0, y: 0, s0: 1, w: 0, h: 0, pts: new Map(), d0: 0 };
+const cropV = () => $('#crop-v').clientWidth || 260;
+function cropClamp() {
+  const V = cropV(), s = CR.s0 * CR.z;
+  CR.x = Math.min(0, Math.max(V - CR.w * s, CR.x)); CR.y = Math.min(0, Math.max(V - CR.h * s, CR.y));
+  $('#crop-img').style.transform = `translate(${CR.x}px,${CR.y}px) scale(${s})`;
+}
+function cropZoom(z) {
+  const V = cropV(), s = CR.s0 * CR.z, z2 = Math.min(4, Math.max(1, z)), s2 = CR.s0 * z2, c = V / 2;
+  CR.x = c - (c - CR.x) * s2 / s; CR.y = c - (c - CR.y) * s2 / s; CR.z = z2; $('#crop-z').value = z2; cropClamp();
+}
+function abreCrop(p, src) {
+  CR.p = p; const im = $('#crop-img');
+  im.onload = () => {
+    $('#d-crop').hidden = false;
+    requestAnimationFrame(() => {
+      const V = cropV(); CR.w = im.naturalWidth; CR.h = im.naturalHeight; CR.s0 = V / Math.min(CR.w, CR.h); CR.z = 1;
+      CR.x = (V - CR.w * CR.s0) / 2; CR.y = (V - CR.h * CR.s0) / 2; $('#crop-z').value = 1; cropClamp();
+    });
+  };
+  im.src = src;
+}
+$('#crop-z').addEventListener('input', (e) => cropZoom(+e.target.value));
+$('#crop-v').addEventListener('pointerdown', (e) => { $('#crop-v').setPointerCapture(e.pointerId); CR.pts.set(e.pointerId, [e.clientX, e.clientY]); CR.d0 = 0; });
+$('#crop-v').addEventListener('pointermove', (e) => {
+  if (!CR.pts.has(e.pointerId)) return;
+  const [px, py] = CR.pts.get(e.pointerId); CR.pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (CR.pts.size === 1) { CR.x += e.clientX - px; CR.y += e.clientY - py; cropClamp(); return; }
+  const [a, b] = [...CR.pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+  if (CR.d0) cropZoom(CR.z * d / CR.d0); CR.d0 = d;
+});
+const cropUp = (e) => { CR.pts.delete(e.pointerId); CR.d0 = 0; };
+$('#crop-v').addEventListener('pointerup', cropUp); $('#crop-v').addEventListener('pointercancel', cropUp);
+$('#crop-v').addEventListener('wheel', (e) => { e.preventDefault(); cropZoom(CR.z * (e.deltaY < 0 ? 1.08 : 0.93)); }, { passive: false });
+$('#crop-ok').addEventListener('click', () => {
+  const V = cropV(), s = CR.s0 * CR.z, n = 256, c = document.createElement('canvas');
+  c.width = c.height = n;
+  c.getContext('2d').drawImage($('#crop-img'), -CR.x / s, -CR.y / s, V / s, V / s, 0, 0, n, n);
+  (S.cfg.fotos || (S.cfg.fotos = {}))[CR.p] = c.toDataURL('image/jpeg', 0.85);
+  save(); $('#d-crop').hidden = true; rAjustes(); flash(`Foto de ${CR.p} salva.`);
 });
 // Foto: recorta no centro, 192 px, JPEG leve. Fica só no aparelho.
 function lerFoto(file) {
@@ -1164,8 +1312,9 @@ $('#a-pessoas').addEventListener('change', async (e) => {
   const fi = e.target.closest('[data-foto]');
   if (fi) {
     const f = fi.files?.[0]; if (!f) return;
-    try { (S.cfg.fotos || (S.cfg.fotos = {}))[fi.dataset.foto] = await lerFoto(f); save(); rAjustes(); flash(`Foto de ${fi.dataset.foto} salva.`); }
+    try { const orig = await reduzFoto(f); (S.cfg.fotosOrig || (S.cfg.fotosOrig = {}))[fi.dataset.foto] = orig; abreCrop(fi.dataset.foto, orig); }
     catch { flash('Não consegui abrir essa imagem.', 'bad'); }
+    fi.value = '';
     return;
   }
   const i = e.target.closest('[data-fone]');
@@ -1221,18 +1370,19 @@ $('#a-cats').addEventListener('change', (e) => {
     save(); setCats(S.cfg.cats, S.cfg.catAlias); flash(`"${de}" agora é "${novo}".`, 'ok'); rCats();
   }
 });
-const EMOS = '🛒 🍽️ ☕ 🍕 🍔 🥖 🍺 🍷 🧁 🚗 ⛽ 🚕 🚌 ✈️ 🏠 💡 💧 📶 🔥 🧺 💊 🩺 🦷 🏋️ 🧘 🎉 🎬 🎮 🎵 📚 🎁 🛍️ 👕 👟 💄 ✂️ 🐶 🐱 👶 🎓 💼 💻 📱 🔧 🌱 🌳 🏕️ 🏖️ 🛶 💰 🏦 🧾 📦 🏷️ ❤️ ⭐'.split(' ');
-let emoI = -1;
-function abreEmo(i) {
-  emoI = i; const c = S.cfg.cats[i];
-  $('#emo-t').textContent = `Ícone de ${c.n}`;
-  $('#emo-g').innerHTML = EMOS.map((e) => `<button type="button" data-e="${e}" aria-pressed="${e === c.ic}">${e}</button>`).join('');
+const EMOS = '🪵 🍄 🌲 🌿 🕯️ 🫖 🏡 🛒 🍽️ ☕ 🍕 🍔 🥖 🍺 🍷 🧁 🚗 ⛽ 🚕 🚌 ✈️ 🏠 💡 💧 📶 🔥 🧺 💊 🩺 🦷 🏋️ 🧘 🎉 🎬 🎮 🎵 📚 🎁 🛍️ 👕 👟 💄 ✂️ 🐶 🐱 👶 🎓 💼 💻 📱 🔧 🌱 🌳 🏕️ 🏖️ 🛶 💰 🏦 🧾 📦 🏷️ ❤️ ⭐'.split(' ');
+let emoCb = null;
+function escolheEmo(titulo, atual, cb) {
+  emoCb = cb;
+  $('#emo-t').textContent = titulo;
+  $('#emo-g').innerHTML = EMOS.map((e) => `<button type="button" data-e="${e}" aria-pressed="${e === atual}">${e}</button>`).join('');
   $('#emo-in').value = '';
   $('#d-emo').hidden = false;
 }
-function poeEmo(e) {
-  const c = S.cfg.cats[emoI]; if (!c || !e) return;
-  c.ic = e; save(); setCats(S.cfg.cats, S.cfg.catAlias); $('#d-emo').hidden = true; rCats(); flash(`${c.n} agora é ${e}`);
+function poeEmo(e) { if (!e || !emoCb) return; $('#d-emo').hidden = true; emoCb(e); emoCb = null; }
+function abreEmo(i) {
+  const c = S.cfg.cats[i];
+  escolheEmo(c.n, c.ic, (e) => { c.ic = e; save(); setCats(S.cfg.cats, S.cfg.catAlias); rCats(); });
 }
 $('#emo-g').addEventListener('click', (e) => { const b = e.target.closest('[data-e]'); if (b) poeEmo(b.dataset.e); });
 $('#emo-in').addEventListener('change', (e) => { const v = [...new Intl.Segmenter().segment(e.target.value.trim())][0]?.segment; if (v) poeEmo(v); });
@@ -1359,6 +1509,7 @@ addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if 
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $$('.dlg').forEach((d) => { d.hidden = true; }); });
 $$('.dlg').forEach((d) => d.addEventListener('click', (e) => { if (e.target === d) d.hidden = true; }));
 montaAbas();
+pintaCena();
 {
   const [t, sub] = location.hash.slice(1).split('/');
   go(['hoje', 'fatura', 'rateio', 'mais'].includes(t) ? t : 'hoje', t === 'mais' ? sub || '' : '');
