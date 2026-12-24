@@ -5,7 +5,7 @@ import {
   parcelProjection, recorrentes, fatTotal, forecast, matchRows,
 } from './engine.js';
 
-const VERSION = '3.3.0';
+const VERSION = '3.3.1';
 const KEY = 'financas.v1';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -238,7 +238,7 @@ $('#tabs').addEventListener('pointermove', (e) => {
   const lens = $('#tabs .lens'); if (!lens) return;
   if (!arrasto.on) {
     if (Math.abs(e.clientX - arrasto.x0) < 8) return;
-    arrasto.on = true; $('#tabs').setPointerCapture?.(e.pointerId); lens.classList.add('drag');
+    arrasto.on = true; try { $("#tabs").setPointerCapture(e.pointerId); } catch {} lens.classList.add('drag');
   }
   const nb = $('#tabs').getBoundingClientRect(), w = parseFloat(lens.style.width) || 60;
   const x = Math.max(3, Math.min(nb.width - w - 3, e.clientX - nb.left - w / 2));
