@@ -1,6 +1,6 @@
 {
-  "name": "Finanças",
-  "short_name": "Finanças",
+  "name": "Bosquejo",
+  "short_name": "Bosquejo",
   "description": "Lance seus gastos em segundos e divida a fatura do cartão. Os dados ficam só no aparelho.",
   "lang": "pt-BR",
   "start_url": "./",
