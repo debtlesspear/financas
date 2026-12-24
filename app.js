@@ -5,7 +5,7 @@ import {
   parcelProjection, recorrentes, fatTotal, forecast, matchRows,
 } from './engine.js';
 
-const VERSION = '3.1.0';
+const VERSION = '3.2.0';
 const KEY = 'financas.v1';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -115,7 +115,7 @@ function opts(sel, list, val) {
 }
 const cardRank = (c) => ((c.quem || []).includes(S.cfg.eu) || !(c.quem || []).length ? 0 : 1);
 const cardsSorted = () => Object.entries(S.cfg.cartoes).sort(([fa, a], [fb, b]) => cardRank(a) - cardRank(b) || (a.nome || fa).localeCompare(b.nome || fb));
-const cardLabel = (c) => c ? (S.cfg.cartoes[c]?.nome ? `${S.cfg.cartoes[c].nome} ${c}` : `final ${c}`) : 'Pix/débito';
+const cardLabel = (c) => { if (!c) return 'Pix/débito'; const n = (S.cfg.cartoes[c]?.nome || '').trim(); return !n ? `final ${c}` : n.includes(c) ? n : `${n} ${c}`; };
 const vencOf = (k) => (S.fat[k]?.venc) || `${k}-${String(Math.min(S.cfg.venc || 6, daysIn(k))).padStart(2, '0')}`;
 const defaultQuem = (card) => (card && S.cfg.cartoes[card]?.quem?.length ? [...S.cfg.cartoes[card].quem] : S.cfg.eu ? [S.cfg.eu] : []);
 const isPend = (t) => !t.off && (!t.quem?.length || t.conf);
@@ -216,11 +216,48 @@ function moveLente() {
   if (dist > 4) { lens.classList.remove('flui'); void lens.offsetWidth; lens.classList.add('flui'); }
 }
 addEventListener('resize', () => { const l = $('#tabs .lens'); if (l) { l.style.width = ''; moveLente(); } });
+function abreAba(k) { if (PRINC.includes(k)) go(k, k === 'mais' ? '' : undefined); else go('mais', k); }
 $('#tabs').addEventListener('click', (e) => {
+  if (arrasto.ignora) { arrasto.ignora = false; e.preventDefault(); e.stopPropagation(); return; }
   const b = e.target.closest('[data-tk]'); if (!b) return;
-  const k = b.dataset.tk;
-  if (PRINC.includes(k)) go(k, k === 'mais' ? '' : undefined); else go('mais', k);
+  abreAba(b.dataset.tk);
+}, true);
+// Arrastar o dedo pela barra: a lente segue o dedo e, ao soltar, abre a aba que estiver embaixo.
+const arrasto = { id: null, x0: 0, on: false, ignora: false, alvo: null };
+function abaNoPonto(x) {
+  let best = null, dist = 1e9;
+  $$('#tabs [data-tk]').forEach((b) => { const r = b.getBoundingClientRect(), d = Math.abs(x - (r.left + r.width / 2)); if (d < dist) { dist = d; best = b; } });
+  return best;
+}
+$('#tabs').addEventListener('pointerdown', (e) => {
+  if (e.button || e.target.closest('.plus')) return;
+  Object.assign(arrasto, { id: e.pointerId, x0: e.clientX, on: false, alvo: null });
 });
+$('#tabs').addEventListener('pointermove', (e) => {
+  if (arrasto.id !== e.pointerId) return;
+  const lens = $('#tabs .lens'); if (!lens) return;
+  if (!arrasto.on) {
+    if (Math.abs(e.clientX - arrasto.x0) < 8) return;
+    arrasto.on = true; $('#tabs').setPointerCapture?.(e.pointerId); lens.classList.add('drag');
+  }
+  const nb = $('#tabs').getBoundingClientRect(), w = parseFloat(lens.style.width) || 60;
+  const x = Math.max(3, Math.min(nb.width - w - 3, e.clientX - nb.left - w / 2));
+  lens.style.transform = `translateX(${x}px)`; lens._x = x;
+  const b = abaNoPonto(e.clientX);
+  if (b !== arrasto.alvo) { arrasto.alvo?.classList.remove('sob'); b?.classList.add('sob'); arrasto.alvo = b; }
+});
+function soltaArrasto(e, abre) {
+  if (arrasto.id !== e.pointerId) return;
+  const lens = $('#tabs .lens'), b = arrasto.alvo, on = arrasto.on;
+  arrasto.id = null; arrasto.on = false; arrasto.alvo?.classList.remove('sob'); arrasto.alvo = null;
+  if (!on) return;
+  arrasto.ignora = true; setTimeout(() => { arrasto.ignora = false; }, 400);
+  lens?.classList.remove('drag');
+  const atual = $('#tabs [aria-selected=true]');
+  if (abre && b && b !== atual) abreAba(b.dataset.tk); else moveLente();
+}
+$('#tabs').addEventListener('pointerup', (e) => soltaArrasto(e, true));
+$('#tabs').addEventListener('pointercancel', (e) => soltaArrasto(e, false));
 document.addEventListener('click', (e) => {
   if (e.target.closest('[data-add]')) { openAdd(null); return; }
   const c = e.target.closest('[data-close]');
@@ -485,12 +522,12 @@ function fatList() {
 function syncSel(sel) {
   const ks = fatList();
   if (!fk || !ks.includes(fk)) fk = Object.keys(S.fat).filter((k) => S.fat[k].fonte === 'pdf').sort().pop() || nowK();
-  opts(sel, ks.map((k) => [k, `Fatura de ${ymLabel(k)} · vence ${dmLabel(vencOf(k))}${S.fat[k]?.fonte === 'pdf' ? '' : ' · aberta'}`]), fk);
+  opts(sel, ks.map((k) => [k, ymLabel(k, true).replace(/^./, (c) => c.toUpperCase())]), fk);
 }
 $('#f-sel').addEventListener('change', (e) => { fk = e.target.value; fFil = 'all'; fKeep = new Set(); rFatura(); });
 function syncSelR(sel) {
   syncSel(sel);
-  opts(sel, fatList().map((k) => [k, `Compras de ${cicloTxt(k)}${S.fat[k]?.fonte === 'pdf' ? '' : ' · em aberto'}`]), fk);
+  opts(sel, fatList().map((k) => [k, cicloTxt(k)]), fk);
 }
 $('#r-sel').addEventListener('change', (e) => { fk = e.target.value; rRateio(); });
 $('#f-imp').addEventListener('click', () => openImport());
@@ -966,7 +1003,7 @@ function cols(el, data) {
   for (let v = 0; v <= top + 0.1; v += step) ticks.push(v);
   el.innerHTML = `<div class="yax">${ticks.map((t) => `<span style="bottom:${t / top * 100}%">${brlK(t)}</span>`).join('')}</div>`
     + `<div class="plot">${ticks.slice(1).map((t) => `<div class="gl" style="bottom:${t / top * 100}%"></div>`).join('')}`
-    + data.map((d) => `<div class="c"><b>${brlK(d.v)}</b><i style="height:${d.v / top * 100}%"></i></div>`).join('')
+    + data.map((d, i) => `<div class="c"><b>${i && Math.abs(d.v - data[i - 1].v) < 0.5 ? '' : brlK(d.v)}</b><i style="height:${d.v / top * 100}%"></i></div>`).join('')
     + `</div><div class="xl">${data.map((d) => `<span>${esc(d.label)}</span>`).join('')}</div>`;
 }
 
@@ -1099,9 +1136,9 @@ function rParc() {
   const ks = Object.keys(proj).filter((k) => k > base).sort().slice(0, 8);
   const tot = sum(series, (x) => x.falta);
   const minha = sum(series, (x) => x.falta * (shareOf(x.tx, eu()) / (x.valor || 1)));
-  $('#pc-lead').textContent = series.length ? `${series.length} compras ainda têm parcelas: faltam ${brl(tot)} no total, ${brl(minha)} na sua parte.` : 'Nenhuma parcela em aberto.';
-  cols($('#pc-chart'), ks.map((k) => ({ k, label: ymLabel(k), v: proj[k] })));
-  $('#pc-list').innerHTML = series.map((s) => `<li><span class="d">${esc(nice(s.tx.desc))}</span><span class="m">${s.atual}/${s.total} · ${brl(s.valor)} por mês · última em ${ymLabel(s.ultima)} · ${esc((s.tx.quem || []).join(', '))}</span><span class="x">${brl(s.falta)}<small>faltam ${s.resta}</small></span></li>`).join('') || '<li class="mut">Nada aqui.</li>';
+  $('#pc-lead').textContent = series.length ? `Faltam ${brl(tot)}${minha > 0.5 && Math.abs(minha - tot) > 0.5 ? ` · sua parte ${brl(minha)}` : ''}` : 'Nenhuma parcela em aberto.';
+  cols($('#pc-chart'), ks.map((k, i) => ({ k, label: ymLabel(k).split('/')[0], v: proj[k] })));
+  $('#pc-list').innerHTML = series.map((s) => `<li><span class="d">${esc(nice(s.tx.desc))}</span><span class="m">${s.atual}/${s.total} · ${brl(s.valor)} por mês · até ${ymLabel(s.ultima)}${s.tx.quem?.length ? ' · ' + esc(s.tx.quem.join(', ')) : ''}</span><span class="x">${brl(s.falta)}<small>faltam ${s.resta}</small></span></li>`).join('') || '<li class="mut">Nada aqui.</li>';
 }
 
 function rAss() {
@@ -1228,7 +1265,7 @@ function rAjustes() {
   const fotos = S.cfg.fotos || {};
   $('#a-pessoas').innerHTML = pessoas().map((p, i) => '<li>' + avHtml(p, ab, 'label', `aria-label="Foto de ${esc(p)}"`).replace(/<\/label>$/, `<input type="file" accept="image/*" data-foto="${esc(p)}" hidden></label>`)
     + `<span class="nmcol"><b>${esc(p)}${p === S.cfg.eu ? ' (você)' : ''}</b>`
-    + (p === S.cfg.eu ? '' : `<input inputmode="tel" autocomplete="off" placeholder="WhatsApp (opcional)" data-fone="${esc(p)}" value="${esc(S.cfg.fones[p] || '')}" aria-label="WhatsApp de ${esc(p)}">`)
+    + (p === S.cfg.eu ? '' : `<input inputmode="tel" autocomplete="off" placeholder="WhatsApp" data-fone="${esc(p)}" value="${esc(S.cfg.fones[p] || '')}" aria-label="WhatsApp de ${esc(p)}">`)
     + (fotos[p] ? `<span class="fotobtns"><button type="button" class="ql sm" data-ajfoto="${esc(p)}">Ajustar</button><button type="button" class="ql sm" data-semfoto="${esc(p)}">Tirar</button></span>` : '') + '</span>'
     + `<button type="button" class="ico sm" data-pup="${i}" aria-label="Subir ${esc(p)}" ${i ? '' : 'disabled'}>↑</button>`
     + (p === S.cfg.eu ? '<span></span>' : `<button class="x" type="button" data-rm="${esc(p)}" aria-label="Remover ${esc(p)}">×</button>`)
