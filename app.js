@@ -5,7 +5,7 @@ import {
   parcelProjection, recorrentes, fatTotal, forecast, matchRows,
 } from './engine.js';
 
-const VERSION = '3.3.1';
+const VERSION = '3.6.0';
 const KEY = 'financas.v1';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -358,7 +358,7 @@ function rHoje() {
   const tot = sum(gastos, parte);
   contaAte($('#h-tot'), tot);
   const hoje = gastos.filter((t) => t.data === todayStr());
-  $('#h-s').textContent = (hMes === cur ? `${brl(sum(hoje, parte))} hoje · ` : '') + `${gastos.length} ${gastos.length === 1 ? 'gasto' : 'gastos'} no mês, a sua parte`;
+  $('#h-s').textContent = (hMes === cur ? `${brl(sum(hoje, parte))} hoje · ` : '') + `${gastos.length} ${gastos.length === 1 ? 'gasto' : 'gastos'}`;
   const bc = {};
   for (const t of gastos) bc[t.cat] = (bc[t.cat] || 0) + parte(t);
   const ents = Object.entries(bc).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
@@ -406,7 +406,7 @@ const A = { edit: null, cat: '', catTouched: false, onde: '', quem: [], quemTouc
 const cardName = (f) => S.cfg.cartoes[f]?.nome || `final ${f}`;
 const addTipo = () => $('input[name=add-tipo]:checked').value;
 function openAdd(t) {
-  Object.assign(A, { edit: t || null, catTouched: !!t, quemTouched: !!t });
+  Object.assign(A, { edit: t || null, freqVal: null, catTouched: !!t, quemTouched: !!t });
   const n = t?.parc ? +t.parc.split('/')[1] || 1 : 1;
   $$('input[name=add-tipo]').forEach((r) => { r.checked = r.value === (t?.tipo === 'Receita' ? 'Receita' : 'Compra'); });
   $('#add-val').value = t ? String(r2(Math.abs(t.valor) * n)).replace('.', ',') : '';
@@ -421,13 +421,28 @@ function openAdd(t) {
   $('#add-del').hidden = !t;
   $('#add-more').open = !!t && (n > 1 || A.data !== todayStr() || A.quem.join() !== defaultQuem(A.onde).join());
   $('#add-msg').textContent = '';
+  A.freq = t ? [] : frequentes();
+  $('#add-freq').innerHTML = A.freq.map((x, i) => `<button type="button" class="oc" data-freq="${i}">${catIcon(x.cat)} ${esc(nice(x.desc))} <b>${brl(x.valor)}</b></button>`).join('');
   renderAdd();
   $('#d-add').hidden = false;
-  if (!t) setTimeout(() => $('#add-val').focus(), 60);
+  // Foco no mesmo toque: o iPhone só abre o teclado assim.
+  if (!t) $('#add-val').focus({ preventScroll: true });
+}
+// Gastos que se repetem (2 vezes ou mais em 90 dias): um toque preenche tudo com os dados do último.
+function frequentes() {
+  const de = iso(new Date(Date.now() - 90 * 864e5)), m = new Map();
+  for (const x of S.tx) {
+    if (x.tipo !== 'Compra' || x.off || x.parc || x.div || x.data < de || x.origem !== 'manual') continue;
+    const k = norm(x.desc); if (!k || k === 'GASTO') continue;
+    const o = m.get(k) || { n: 0, x };
+    o.n++; if (x.data > o.x.data || (x.data === o.x.data && (x.criado || 0) >= (o.x.criado || 0))) o.x = x;
+    m.set(k, o);
+  }
+  return [...m.values()].filter((o) => o.n > 1).sort((a, b) => b.n - a.n || b.x.data.localeCompare(a.x.data)).slice(0, 6).map((o) => o.x);
 }
 function renderAdd() {
   const rec = addTipo() === 'Receita';
-  $('#add-cats').hidden = rec; $('#add-onde').hidden = rec;
+  $('#add-cats').hidden = rec; $('#add-onde').hidden = rec; $('#add-freq').hidden = rec || !A.freq.length;
   $('#add-quem').closest('.who').hidden = rec; $('#add-parc').closest('label').hidden = rec;
   $('#add-cats').innerHTML = CAT_NAMES.map((c) => `<button type="button" class="cat" data-cat="${esc(c)}" aria-pressed="${A.cat === c}"><span class="e">${catIcon(c)}</span><span class="n">${esc(c)}</span></button>`).join('');
   // Só os cartões que você usa no dia a dia (marcados em Mais › Cartões). Os outros aparecem só na fatura.
@@ -457,6 +472,17 @@ function updAdd() {
   $('#add-more-s').textContent = `${dayLabel(A.data).replace(/,.*/, '')} · ${n > 1 ? n + 'x' : 'à vista'} · ${quemTxt}`;
 }
 $('#add-f').addEventListener('click', (e) => {
+  const f = e.target.closest('[data-freq]');
+  if (f) {
+    const x = A.freq[+f.dataset.freq], v = $('#add-val');
+    // Valor digitado à mão fica; o que veio de outro atalho troca.
+    if (!v.value || v.value === A.freqVal) v.value = A.freqVal = String(x.valor).replace('.', ',');
+    $('#add-desc').value = x.desc; A.cat = resolveCat(x.cat); A.catTouched = false;
+    A.onde = x.cartao || ''; A.quem = x.quem?.length ? [...x.quem] : defaultQuem(A.onde); A.quemTouched = true;
+    $('#add-parc').value = '1';
+    $$('#add-freq [data-freq]').forEach((b) => b.setAttribute('aria-pressed', b === f));
+    $('#add-msg').textContent = ''; document.activeElement?.blur(); renderAdd(); return;
+  }
   const c = e.target.closest('[data-cat]');
   if (c) {
     A.cat = A.cat === c.dataset.cat ? '' : c.dataset.cat; A.catTouched = true;
@@ -1592,7 +1618,9 @@ if (new URLSearchParams(location.search).has('novo')) { history.replaceState(nul
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   const tinha = !!navigator.serviceWorker.controller;
   let recarregou = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (tinha && !recarregou) { recarregou = true; location.reload(); } });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (tinha && !recarregou) { recarregou = true; recarrega(); } });
+  // Não recarrega no meio de um lançamento: espera a janela fechar.
+  const recarrega = () => { if ($$('.dlg').some((d) => !d.hidden)) setTimeout(recarrega, 1000); else location.reload(); };
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
   }).catch(() => {});
