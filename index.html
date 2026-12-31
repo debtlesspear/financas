@@ -25,6 +25,10 @@
 <div class="wrap">
   <div class="toast" id="flash" role="status" hidden></div>
 
+  <div class="seg" id="esp" role="group" aria-label="Espaço">
+    <button type="button" data-esp="hoje">Meu mês</button>
+    <button type="button" data-esp="fatura">Fatura</button>
+  </div>
   <main>
     <!-- HOJE: o dia a dia -->
     <section class="tab" id="t-hoje" hidden>
@@ -39,12 +43,19 @@
         <div class="l">Você gastou</div>
         <div class="big" id="h-tot">R$ 0,00</div>
         <div class="s" id="h-s"></div>
+        <div class="s" id="h-ritmo" hidden></div>
       </div>
       </div>
+      <form class="linha" id="lz-f" novalidate>
+        <input id="lz" autocomplete="off" autocapitalize="none" enterkeyhint="send" placeholder="mercado 45" aria-label="Lançar numa linha">
+        <button type="submit" aria-label="Lançar">↑</button>
+      </form>
+      <button type="button" class="lz-pre" id="lz-pre" hidden></button>
       <div class="alert" id="h-alert" hidden></div>
       <div class="quiet">
         <button type="button" class="ql" id="h-catb" aria-expanded="false">Por categoria</button>
         <button type="button" class="ql" id="h-qb" aria-expanded="false">Buscar</button>
+        <button type="button" class="ql" id="h-fat" aria-pressed="false" hidden></button>
       </div>
       <div class="catlist" id="h-leg" hidden></div>
       <input class="search" id="h-q" type="search" placeholder="Buscar lançamento" aria-label="Buscar lançamento" hidden>

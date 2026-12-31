@@ -929,3 +929,19 @@ input::placeholder{text-overflow:ellipsis}
 #add-freq::-webkit-scrollbar{display:none}
 #add-freq .oc{white-space:nowrap;font-weight:600;font-size:13.5px}
 #add-freq b{font-weight:600;color:var(--fg);margin-left:3px}
+
+/* Dois espaços: meu mês e fatura */
+#esp{position:relative;z-index:3;height:42px;margin:0 auto 10px;max-width:300px;background:var(--glass);border:1px solid var(--glass-b);border-radius:999px}
+#esp[hidden]{display:none}
+#esp button{flex:1;border:0;background:none;border-radius:999px;color:var(--muted);font-size:14px;font-weight:600;cursor:pointer;transition:background-color .2s,color .2s}
+#esp button[aria-pressed=true]{background:var(--card);color:var(--fg);box-shadow:0 1px 4px rgba(0,0,0,.1)}
+#esp button:focus-visible{outline:2px solid var(--accent)}
+#h-scene{margin-top:calc(-52px - max(10px,env(safe-area-inset-top)));padding-top:calc(52px + max(10px,env(safe-area-inset-top)));min-height:440px}
+/* Lançar numa linha */
+.linha{display:flex;align-items:center;gap:8px;background:var(--glass-2);border:1px solid var(--glass-b);box-shadow:var(--glass-hi),var(--glass-sh);border-radius:999px;padding:5px 5px 5px 18px}
+.linha:focus-within{border-color:var(--accent)}
+.linha input{flex:1;min-width:0;border:0!important;background:none!important;box-shadow:none!important;padding:0!important;min-height:46px;font-size:18px;outline:none}
+.linha button{flex:none;width:46px;height:46px;border:0;border-radius:50%;background:var(--pri);color:var(--on-pri);font-size:22px;font-weight:700;cursor:pointer}
+.lz-pre{display:block;width:100%;border:0;background:none;color:var(--muted);font-size:14px;font-weight:600;padding:10px 12px 2px;min-height:40px;text-align:center;cursor:pointer}
+.lz-pre[hidden]{display:none}
+.quiet{flex-wrap:wrap}

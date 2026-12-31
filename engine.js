@@ -344,3 +344,81 @@ export function cyclePeriod(k, fech, venc) {
   const de = fech + 1 <= daysIn(prev) ? `${prev}-${pad(fech + 1)}` : `${m0}-01`;
   return { de, ate: `${m0}-${pad(Math.min(fech, daysIn(m0)))}` };
 }
+
+// Palavras do dia a dia, só para o que é digitado à mão (a fatura usa as regras de loja).
+const FALADAS = [
+  [/^(ALMOCO|JANTAR|JANTA|LANCHE|COMIDA|CAFE|SOBREMESA|PASTEL|COXINHA|SALGADO|MARMITA|CERVEJA)/, 'Comer fora'],
+  [/^(FEIRA|COMPRA DO MES|ACOUGUE|PAO|VERDURA|FRUTA)/, 'Mercado'],
+  [/^(CORRIDA|PASSAGEM|TAXI|ESTACIONAMENTO|LAVAGEM)/, 'Transporte'],
+  [/^(LUZ|AGUA|GAS|CELULAR|WIFI)\b/, 'Contas'],
+  [/^(REMEDIO|DENTISTA|EXAME|CONSULTA|TERAPIA)/, 'Saúde'],
+  [/^(PRESENTE|ROUPA|SAPATO|TENIS|CORTE|CABELO)/, 'Compras'],
+];
+export function catDaFala(desc, regras) {
+  const n = norm(desc), igual = CAT_NAMES.find((c) => norm(c) === n);
+  if (igual) return igual;
+  const c = categorize(desc, '', regras);
+  if (c !== OUTROS) return c;
+  const f = FALADAS.find(([re]) => re.test(n));
+  return f ? resolveCat(f[1]) : OUTROS;
+}
+
+// Lê um gasto escrito ou ditado numa linha: "mercado 45", "uber 17,90 ontem", "tênis 300 em 3x", "pizza 80 com Bia".
+// Devolve só o que achou; valor é o total da compra e fica null quando não há número.
+export function lerLinha(txt, { cartoes = {}, pessoas = [], eu = '', hoje }) {
+  let s = ' ' + String(txt || '').replace(/\s+/g, ' ').trim() + ' ';
+  const o = { valor: null, n: 1, data: hoje, cartao: null, quem: null, receita: false, desc: '' };
+  const tira = (re, f) => { const m = s.match(re); if (!m || f?.(m) === false) return false; s = s.replace(m[0], ' '); return true; };
+  const semAc = (x) => norm(x).toLowerCase();
+  const dia = (n) => { const d = parseISO(hoje); d.setDate(d.getDate() + n); return iso(d); };
+  // quando
+  if (tira(/ anteontem(?= )/i)) o.data = dia(-2);
+  else if (tira(/ ontem(?= )/i)) o.data = dia(-1);
+  else if (!tira(/ hoje(?= )/i)) {
+    const valida = (k, d) => +d >= 1 && +d <= daysIn(k);
+    const poe = (k, d) => { o.data = `${k}-${String(d).padStart(2, '0')}`; };
+    if (!tira(/ (?:no |em )?dia (\d{1,2})(?= )/i, (m) => {
+      let k = ym(hoje); if (+m[1] > +hoje.slice(8)) k = ymAdd(k, -1);
+      if (!valida(k, m[1])) return false; poe(k, m[1]);
+    })) tira(/ (?:em )?(\d{1,2})\/(\d{1,2})(?= )/, (m) => {
+      if (+m[2] < 1 || +m[2] > 12) return false;
+      let k = `${hoje.slice(0, 4)}-${m[2].padStart(2, '0')}`; if (k > ym(hoje) || (k === ym(hoje) && +m[1] > +hoje.slice(8))) k = ymAdd(k, -12);
+      if (!valida(k, m[1])) return false; poe(k, m[1]);
+    });
+  }
+  // parcelas
+  let cada = false;
+  tira(/ (?:em |de )?(\d{1,2}) ?(?:x|vezes)( de)?(?= )/i, (m) => { if (+m[1] < 1 || +m[1] > 24) return false; o.n = +m[1]; cada = !!m[2]; });
+  // com que pagou
+  if (tira(/ (?:no |via |de )?(?:pix|d[ée]bito|dinheiro)(?= )/i)) o.cartao = '';
+  else tira(/ (?:(?:no )?cart[ãa]o |no |final )(?:final )?(\d{4})(?= )/i, (m) => { if (!cartoes[m[1]]) return false; o.cartao = m[1]; });
+  if (o.cartao == null) {
+    for (const [f, c] of Object.entries(cartoes).sort((a, b) => (b[1].nome || '').length - (a[1].nome || '').length)) {
+      if (!c.nome) continue;
+      const nome = c.nome.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (tira(new RegExp(` (?:no cart[ãa]o|cart[ãa]o|no|na) ${nome}(?= )`, 'i'))) { o.cartao = f; break; }
+    }
+  }
+  // com quem dividiu
+  tira(/ (?:dividid[oa] )?com ((?:[\p{L}]+)(?:(?:,? e |, ?| )[\p{L}]+)*)(?= )/iu, (m) => {
+    const achou = []; let resto = ' ' + semAc(m[1]) + ' ';
+    for (const p of [...pessoas].sort((a, b) => b.length - a.length)) { const q = ' ' + semAc(p) + ' '; if (p !== eu && resto.includes(q)) { achou.push(p); resto = resto.replace(q, ' '); } }
+    if (!achou.length || resto.replace(/ e(?= )/g, '').trim()) return false;
+    o.quem = [eu, ...achou].filter(Boolean);
+  });
+  // entrada de dinheiro
+  if (tira(/ (?:recebi|ganhei)(?= )/i) || tira(/ \+ ?(?=(?:R\$ ?)?\d)/i) || / (?:sal[áa]rio)(?= )/i.test(s)) o.receita = true;
+  // valor: primeiro o que tem cara de dinheiro, senão o último número
+  const num = (x) => (/^\d{1,3}(\.\d{3})+$/.test(x) ? +x.replace(/\./g, '') : parseBRL(x));
+  const N = '(\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)';
+  const pega = (re) => tira(re, (m) => { const v = num(m[1]) + (m[2] ? +m[2] / 100 : 0); if (!(v > 0)) return false; o.valor = v; });
+  pega(new RegExp(` (?:de )?(?:R\\$ ?)?${N} rea(?:l|is)(?: e (\\d{1,2})(?: centavos)?)?(?= )`, 'i'))
+    || pega(new RegExp(` (?:de )?R\\$ ?${N}(?= )`, 'i'))
+    || pega(new RegExp(` ${N} e (\\d{2})(?= )`, 'i'))
+    || pega(/ (\d[\d.]*,\d{1,2})(?= )/)
+    || pega(new RegExp(` ${N}(?= )(?!.* \\d+(?:[.,]\\d+)* )`));
+  if (o.valor != null) o.valor = r2(cada ? o.valor * o.n : o.valor);
+  o.desc = s.replace(/\s+/g, ' ').trim().replace(/^(?:gastei|paguei|comprei)(?: |$)/i, '').replace(/^(?:n[oa]|de|em) /i, '').replace(/ (?:de|por|em|n[oa])$/i, '').trim();
+  o.desc = o.desc.charAt(0).toUpperCase() + o.desc.slice(1);
+  return o;
+}
