@@ -615,10 +615,10 @@ details.danger>summary{color:var(--neg)}
 
 /* ===== Movimento: entradas suaves e toques ===== */
 .tab.enter > *{animation:up .42s cubic-bezier(.2,.7,.2,1) both}
-.tab.enter > :nth-child(2){animation-delay:.04s}
-.tab.enter > :nth-child(3){animation-delay:.08s}
-.tab.enter > :nth-child(4){animation-delay:.12s}
-.tab.enter > :nth-child(n+5){animation-delay:.16s}
+.tab.enter > :nth-child(2){animation-delay:.02s}
+.tab.enter > :nth-child(3){animation-delay:.04s}
+.tab.enter > :nth-child(4){animation-delay:.06s}
+.tab.enter > :nth-child(n+5){animation-delay:.08s}
 .tab.enter > .scene{animation:none}
 .tab.enter > .scene .hero{animation:up .5s .1s cubic-bezier(.2,.7,.2,1) both}
 #h-list.enter{animation:up .35s ease-out both}
@@ -773,8 +773,9 @@ body{transition:background-color .35s}
 #bg *{animation:none!important}
 :root.sem-fundo #bg{display:none}
 body{background:var(--bg)}
+/* Sem desfoque próprio: o fundo já é desfocado, e repetir em cada bloco pesa na rolagem do celular. */
 .glass,.card,.entries,.tbl,.pcard,.menu button,.cena,.alert.soft,.catlist,.mlist li{
-  background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
+  background:var(--glass);
   border:1px solid var(--glass-b)!important;box-shadow:var(--glass-hi),var(--glass-sh)!important;border-radius:var(--r)}
 .entries{border-radius:var(--r)}
 .card{padding:16px 18px}
@@ -881,8 +882,8 @@ html{background:var(--bg)} body{background:transparent!important}
 @keyframes flui{0%{transform:none}35%{transform:scale(1.18,.86)}70%{transform:scale(.97,1.04)}100%{transform:none}}
 .tabs button:active svg{transform:scale(.86)}
 .tabs button[aria-selected=true]{color:var(--accent)}
-.tab.enter > *{animation:troca .42s cubic-bezier(.22,.8,.25,1) both}
-@keyframes troca{from{opacity:0;transform:translate(var(--dx,0),8px);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
+.tab.enter > *{animation:troca .26s cubic-bezier(.22,.8,.25,1) both}
+@keyframes troca{from{opacity:0;transform:translate(var(--dx,0),8px)}to{opacity:1;transform:none}}
 @media (prefers-color-scheme: dark){:root:not([data-theme=light]) .tabs .lens i{background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.03)),color-mix(in srgb,var(--accent) 20%,transparent);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 4px 12px -6px rgba(0,0,0,.6)}}
 :root[data-theme=dark] .tabs .lens i{background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.03)),color-mix(in srgb,var(--accent) 20%,transparent);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 4px 12px -6px rgba(0,0,0,.6)}
 
@@ -922,3 +923,25 @@ input::placeholder{text-overflow:ellipsis}
 #vista svg{width:100%;height:100%;display:block}
 #vista .vista-art svg{-webkit-mask-image:linear-gradient(transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(transparent,#000 14%,#000 86%,transparent)}
 #vista.on .vista-art{transform:scale(1.04)}
+
+/* Repetir um gasto: atalhos em uma linha que rola de lado */
+#add-freq{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
+#add-freq::-webkit-scrollbar{display:none}
+#add-freq .oc{white-space:nowrap;font-weight:600;font-size:13.5px}
+#add-freq b{font-weight:600;color:var(--fg);margin-left:3px}
+
+/* Dois espaços: meu mês e fatura */
+#esp{position:relative;z-index:3;height:42px;margin:0 auto 10px;max-width:300px;background:var(--glass);border:1px solid var(--glass-b);border-radius:999px}
+#esp[hidden]{display:none}
+#esp button{flex:1;border:0;background:none;border-radius:999px;color:var(--muted);font-size:14px;font-weight:600;cursor:pointer;transition:background-color .2s,color .2s}
+#esp button[aria-pressed=true]{background:var(--card);color:var(--fg);box-shadow:0 1px 4px rgba(0,0,0,.1)}
+#esp button:focus-visible{outline:2px solid var(--accent)}
+#h-scene{margin-top:calc(-52px - max(10px,env(safe-area-inset-top)));padding-top:calc(52px + max(10px,env(safe-area-inset-top)));min-height:440px}
+/* Lançar numa linha */
+.linha{display:flex;align-items:center;gap:8px;background:var(--glass-2);border:1px solid var(--glass-b);box-shadow:var(--glass-hi),var(--glass-sh);border-radius:999px;padding:5px 5px 5px 18px}
+.linha:focus-within{border-color:var(--accent)}
+.linha input{flex:1;min-width:0;border:0!important;background:none!important;box-shadow:none!important;padding:0!important;min-height:46px;font-size:18px;outline:none}
+.linha button{flex:none;width:46px;height:46px;border:0;border-radius:50%;background:var(--pri);color:var(--on-pri);font-size:22px;font-weight:700;cursor:pointer}
+.lz-pre{display:block;width:100%;border:0;background:none;color:var(--muted);font-size:14px;font-weight:600;padding:10px 12px 2px;min-height:40px;text-align:center;cursor:pointer}
+.lz-pre[hidden]{display:none}
+.quiet{flex-wrap:wrap}
