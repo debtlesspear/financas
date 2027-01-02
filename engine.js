@@ -283,9 +283,10 @@ export function forecast(state, todayStr) {
     }
     let outros = 0;
     const pagos = (cfg.pagos || {})[k] || {};
-    for (const t of ft.rows) {
-      for (const [p, v] of Object.entries(splitOf(t))) if (p !== eu && !pagos[p]) outros += v;
-    }
+    const deles = {};
+    for (const t of ft.rows) for (const [p, v] of Object.entries(splitOf(t))) if (p !== eu) deles[p] = (deles[p] || 0) + v;
+    // Pago guarda o valor recebido; nos dados antigos, só "sim".
+    for (const [p, v] of Object.entries(deles)) outros += pagos[p] === true ? 0 : v - (pagos[p] || 0);
     if (estimado && ft.soma > 0) outros *= total / ft.soma;
     add(vencD, -total, `fatura de ${ymLabel(k)}`);
     if (outros > 0.5) add(vencD, outros, `parte dos outros na fatura de ${ymLabel(k)}`);

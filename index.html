@@ -25,12 +25,8 @@
 <div class="wrap">
   <div class="toast" id="flash" role="status" hidden></div>
 
-  <div class="seg" id="esp" role="group" aria-label="Espaço">
-    <button type="button" data-esp="hoje">Meu mês</button>
-    <button type="button" data-esp="fatura">Fatura</button>
-  </div>
   <main>
-    <!-- HOJE: o dia a dia -->
+    <!-- AVULSOS: o que você mesmo lança -->
     <section class="tab" id="t-hoje" hidden>
       <div class="scene" id="h-scene">
       <div class="scene-art" id="h-art"></div>
@@ -40,7 +36,7 @@
         <button class="ico" type="button" id="h-next" aria-label="Próximo mês">›</button>
       </header>
       <div class="hero">
-        <div class="l">Você gastou</div>
+        <div class="l">Seus gastos avulsos</div>
         <div class="big" id="h-tot">R$ 0,00</div>
         <div class="s" id="h-s"></div>
         <div class="s" id="h-ritmo" hidden></div>
@@ -49,7 +45,7 @@
       </div>
       <div class="lanca" id="lanca">
       <form class="linha" id="lz-f" novalidate>
-        <input id="lz" autocomplete="off" autocapitalize="none" enterkeyhint="send" placeholder="mercado 45" aria-label="Lançar numa linha">
+        <input id="lz" autocomplete="off" autocapitalize="none" enterkeyhint="send" placeholder="ex.: mercado 45" aria-label="Lançar numa linha">
         <button type="submit" aria-label="Lançar">↑</button>
       </form>
       <div class="chiprow lz-fila" id="lz-onde" role="group" aria-label="Pago com"></div>
@@ -57,61 +53,63 @@
       <button type="button" class="lz-pre" id="lz-pre" hidden></button>
       </div>
       <div class="alert" id="h-alert" hidden></div>
+      <div class="card deve" id="h-deve" hidden></div>
       <div class="quiet">
         <button type="button" class="ql" id="h-catb" aria-expanded="false">Por categoria</button>
         <button type="button" class="ql" id="h-qb" aria-expanded="false">Buscar</button>
-        <button type="button" class="ql" id="h-fat" aria-pressed="false" hidden></button>
       </div>
       <div class="catlist" id="h-leg" hidden></div>
       <input class="search" id="h-q" type="search" placeholder="Buscar lançamento" aria-label="Buscar lançamento" hidden>
       <div id="h-list"></div>
     </section>
 
-    <!-- FATURA: fim do mês -->
+    <!-- FATURA: juntar o PDF e dividir, tudo numa tela -->
     <section class="tab" id="t-fatura" hidden>
-      <header class="top">
-        <h1>Fatura</h1>
-      </header>
-      <div class="row-top">
-        <select id="f-sel" aria-label="Fatura"></select>
-        <button class="btn pri" type="button" id="f-imp">Subir PDF</button>
+      <header class="top"><h1>Fatura</h1></header>
+      <input type="file" id="f-file" accept="application/pdf,.pdf" hidden>
+      <div class="card f-vazia" id="f-vazia" hidden>
+        <ol class="passos">
+          <li><b>Junte a fatura</b><span>o PDF que o banco manda</span></li>
+          <li><b>Ponha as pessoas</b><span>quem vai dividir com você</span></li>
+          <li><b>Toque em quem participou</b><span>o app faz a conta de cada um</span></li>
+        </ol>
+        <label class="btn pri big wide file" for="f-file">Escolher o PDF</label>
       </div>
-      <div class="card">
-        <div class="sumline"><span class="big2" id="f-tot">R$ 0,00</span><span class="s" id="f-tot-s"></span></div>
-        <div class="prog"><i id="f-prog-bar"></i></div>
-        <div class="s" id="f-prog"></div>
-        <div class="note" id="f-check" hidden></div>
+      <div class="row-top" id="f-top">
+        <select id="f-sel" aria-label="Qual fatura"></select>
+        <label class="btn file" for="f-file">Juntar PDF</label>
       </div>
-      <div class="chiprow" id="f-fil" role="group" aria-label="Filtrar compras"></div>
-      <p class="hint" id="f-hint">Toque nos nomes de quem participou. ✓ confirma como está.</p>
-      <button class="btn wide soft" type="button" id="f-all" hidden></button>
-      <div class="tbl" id="f-tbl"></div>
-      <p class="hint" id="f-pag"></p>
-      <button class="btn pri wide" type="button" id="f-go">Ver o rateio</button>
-    </section>
-
-    <!-- RATEIO -->
-    <section class="tab" id="t-rateio" hidden>
-      <header class="top">
-        <h1>Dividir</h1>
-      </header>
-      <div class="row-top"><select id="r-sel" aria-label="Fatura"></select></div>
-      <div class="note" id="r-check" hidden></div>
-      <div class="hero left">
-        <div class="l">A receber</div>
-        <div class="big" id="r-k2">—</div>
-        <div class="s"><span id="r-k2s"></span> · total <span id="r-k1">—</span> · sua parte <span id="r-k3">—</span></div>
+      <div class="card f-conta" id="f-conta">
+        <div id="f-topo">
+          <div class="sumline"><span class="big2" id="f-tot">R$ 0,00</span><span class="s" id="f-tot-s"></span></div>
+          <div class="prog" id="f-prog"><i id="f-prog-bar"></i></div>
+        </div>
+        <h2 class="h" id="f-quem-t">Quem divide</h2>
+        <div class="partes" id="f-partes"></div>
+        <form id="f-pes-f" class="pes-nova" novalidate>
+          <input id="f-pes" autocomplete="off" autocapitalize="words" enterkeyhint="done" maxlength="30" placeholder="Adicionar pessoa" aria-label="Nome da pessoa que divide a fatura">
+          <button type="submit" aria-label="Adicionar">＋</button>
+        </form>
+        <div class="chiprow" id="f-fora" role="group" aria-label="Pessoas fora desta fatura"></div>
+        <div id="f-fecha"></div>
       </div>
-      <div id="r-list"></div>
-      <details class="more"><summary>Como a conta é feita</summary>
-        <ul class="plain">
-          <li>Cada compra é dividida igual entre quem você marcou, a não ser que você defina valores diferentes nela.</li>
-          <li>O centavo que sobra numa divisão fica com você.</li>
-          <li>Estorno abate de quem estava na compra. IOF segue a compra de onde veio.</li>
-          <li>Juros, multa e anuidade ficam com você, até você mudar.</li>
-          <li>O pagamento da fatura anterior não entra no rateio.</li>
-        </ul>
-      </details>
+      <div id="f-compras">
+        <h2 class="h" id="f-c-t">Compras</h2>
+        <div class="f-barra"><div class="chiprow" id="f-fil" role="group" aria-label="Filtrar compras"></div></div>
+        <button class="btn wide soft" type="button" id="f-lote"></button>
+        <p class="hint" id="f-hint">Toque em quem participou de cada compra.</p>
+        <div id="f-tbl"></div>
+        <p class="hint" id="f-pag"></p>
+        <details class="more"><summary>Como a conta é feita</summary>
+          <ul class="plain">
+            <li>Cada compra é dividida igual entre quem você marcou. Para valores diferentes, toque no nome da compra.</li>
+            <li>O centavo que sobra fica com você.</li>
+            <li>Estorno abate de quem estiver marcado nele.</li>
+            <li>Juros, multa e anuidade já vêm com você.</li>
+            <li>O pagamento da fatura anterior não entra na conta.</li>
+          </ul>
+        </details>
+      </div>
     </section>
 
     <!-- MAIS -->
@@ -354,7 +352,7 @@
       <div class="optbody">
         <div class="chiprow" id="add-dia" role="group" aria-label="Data"></div>
         <label class="inl">Parcelas<select id="add-parc"></select></label>
-        <div class="who"><div class="wl">Dividir com</div><div class="chiprow" id="add-quem"></div><p class="each" id="add-each"></p></div>
+        <div class="who"><div class="wl">Dividir com</div><div class="chiprow" id="add-quem"></div><input class="add-pes" id="add-pes" autocomplete="off" autocapitalize="words" enterkeyhint="done" maxlength="30" placeholder="＋ Adicionar pessoa" aria-label="Adicionar pessoa"><p class="each" id="add-each"></p></div>
       </div>
     </details>
     <p class="msg" id="add-msg" role="status"></p>
@@ -393,9 +391,9 @@
 <!-- Importar PDF -->
 <div class="dlg" id="d-imp" hidden role="dialog" aria-modal="true" aria-labelledby="d-imp-t">
   <div class="sheet">
-    <div class="sheet-h"><h2 id="d-imp-t">Subir fatura</h2><button class="ico" type="button" data-close aria-label="Fechar">×</button></div>
+    <div class="sheet-h"><h2 id="d-imp-t">Juntar fatura</h2><button class="ico" type="button" data-close aria-label="Fechar">×</button></div>
     <div id="imp-step1">
-      <label class="btn pri file wide">Escolher PDF<input type="file" id="imp-file" accept="application/pdf,.pdf" hidden></label>
+      <label class="btn pri file wide" id="imp-esc">Escolher outro PDF<input type="file" id="imp-file" accept="application/pdf,.pdf" hidden></label>
       <form id="imp-pw-f" class="form" hidden>
         <label>Senha do PDF<input id="imp-pw" type="password" autocomplete="off" required></label>
         <p class="src">A senha só abre o arquivo agora. O app não guarda.</p>
@@ -403,16 +401,37 @@
       </form>
     </div>
     <div id="imp-step2" hidden>
-      <div class="kpis">
-        <div class="kpi"><div class="l">Vence em</div><div class="v" id="imp-venc">—</div></div>
-        <div class="kpi"><div class="l">Compras lidas</div><div class="v" id="imp-n">—</div></div>
-      </div>
+      <div class="sumline"><span class="big2" id="imp-tot"></span><span class="s" id="imp-res"></span></div>
       <div class="note" id="imp-check"></div>
       <div class="plan" id="imp-plan"></div>
       <details class="more"><summary>Ver o que foi lido</summary><ul class="list" id="imp-list"></ul></details>
     </div>
     <p class="msg" id="imp-msg" role="status"></p>
-    <div class="sheet-f"><button class="btn pri big" type="button" id="imp-ok" hidden>Montar a tabela</button></div>
+    <div class="sheet-f"><button class="btn pri big" type="button" id="imp-ok" hidden>Juntar fatura</button></div>
+  </div>
+</div>
+
+<!-- A conta de uma pessoa -->
+<div class="dlg" id="d-pes" hidden role="dialog" aria-modal="true" aria-labelledby="ps-t">
+  <div class="sheet">
+    <div class="sheet-h"><h2 id="ps-t"></h2><button class="ico" type="button" data-close aria-label="Fechar">×</button></div>
+    <div class="sumline"><span class="big2" id="ps-v"></span><span class="s" id="ps-s"></span></div>
+    <div class="acts" id="ps-acts"><button class="btn pri" type="button" data-act="wa">WhatsApp</button><button class="btn" type="button" data-act="img">Imagem</button><button class="btn" type="button" data-act="copy">Copiar</button></div>
+    <button class="btn wide" type="button" id="ps-pago" data-act="pago" aria-pressed="false"></button>
+    <table class="mini"><tbody id="ps-itens"></tbody></table>
+    <label class="inl" id="ps-fone-l">Número no WhatsApp<input id="ps-fone" inputmode="tel" autocomplete="off" placeholder="com DDD, opcional"></label>
+    <button class="ql tirar" type="button" id="ps-tira">Tirar desta fatura</button>
+  </div>
+</div>
+
+<!-- Várias compras de uma vez -->
+<div class="dlg" id="d-lote" hidden role="dialog" aria-modal="true" aria-labelledby="lt-t">
+  <div class="sheet">
+    <div class="sheet-h"><h2 id="lt-t"></h2><button class="ico" type="button" data-close aria-label="Fechar">×</button></div>
+    <p class="info" id="lt-s"></p>
+    <div class="who"><div class="wl">Quem divide</div><div class="chiprow" id="lt-quem"></div></div>
+    <p class="each" id="lt-each"></p>
+    <div class="sheet-f"><button class="btn pri big" type="button" id="lt-ok">Dividir</button></div>
   </div>
 </div>
 

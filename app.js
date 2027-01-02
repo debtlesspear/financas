@@ -2,10 +2,10 @@ import { SCENES } from './scene.js';
 import {
   cyclePeriod, CAT_NAMES, natOf, setCats, resolveCat, catIcon, DEFAULT_CATS, OUTROS, norm, mkey, brl, brlS, brlK, parseBRL, r2, iso, parseISO, ym, ymAdd, ymLabel,
   dmLabel, daysIn, fatKeyFor, categorize, counts, shareOf, splitOf, setEu, byMonthCat, normal, parcelSeries,
-  parcelProjection, recorrentes, fatTotal, forecast, matchRows, catDaFala, lerLinha,
+  parcelProjection, recorrentes, forecast, matchRows, catDaFala, lerLinha,
 } from './engine.js';
 
-const VERSION = '3.10.0';
+const VERSION = '4.0.0';
 const KEY = 'financas.v1';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -18,7 +18,7 @@ const sum = (a, f) => a.reduce((s, x) => s + f(x), 0);
 const nice = (d) => {
   const s = String(d || '').replace(/\s+/g, ' ').trim();
   if (s !== s.toUpperCase() || !/[A-Z]/.test(s)) return s;
-  return s.toLowerCase().replace(/(^|[\s*.\-/])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+  return s.toLowerCase().replace(/(^|[\s*.\-/])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()).replace(/ (D[aeo]s?|E) (?=\S)/g, (m) => m.toLowerCase());
 };
 
 /* ---------- estado ---------- */
@@ -125,14 +125,13 @@ const cardLabel = (c) => { if (!c) return 'Pix/débito'; const n = (S.cfg.cartoe
 const vencOf = (k) => (S.fat[k]?.venc) || `${k}-${String(Math.min(S.cfg.venc || 6, daysIn(k))).padStart(2, '0')}`;
 const defaultQuem = (card) => (card && S.cfg.cartoes[card]?.quem?.length ? [...S.cfg.cartoes[card].quem] : S.cfg.eu ? [S.cfg.eu] : []);
 const isPend = (t) => !t.off && (!t.quem?.length || t.conf);
-function chipsPessoas(sel, { full = true, lg = false, extra = [] } = {}) {
+function chipsPessoas(sel, { full = true, lg = false, extra = [], so = null } = {}) {
   const ab = abbrs();
-  return byPessoas([...pessoas(), ...extra]).map((p) => `<button type="button" class="pc t-${perTone(p)}${lg ? ' lg' : ''}" data-p="${esc(p)}" aria-pressed="${sel.includes(p)}" title="${esc(p)}">${esc(full ? p : (ab[p] || p.slice(0, 3)))}</button>`).join('')
-    || '<span class="mut">Cadastre as pessoas em Mais › Ajustes.</span>';
+  return byPessoas([...(so || pessoas()), ...extra]).map((p) => `<button type="button" class="pc t-${perTone(p)}${lg ? ' lg' : ''}" data-p="${esc(p)}" aria-pressed="${sel.includes(p)}" title="${esc(p)}">${esc(full ? p : (ab[p] || p.slice(0, 3)))}</button>`).join('');
 }
 
 /* ---------- janelas: sobem, descem e acompanham o dedo ---------- */
-function abre(id) { const d = $('#' + id); clearTimeout(d._sai); d.classList.remove('sai'); $('.sheet', d).style.cssText = ''; d.hidden = false; $('.sheet', d).scrollTop = 0; }
+function abre(id) { const d = $('#' + id); $('#flash').hidden = true; clearTimeout(d._sai); d.classList.remove('sai'); $('.sheet', d).style.cssText = ''; d.hidden = false; $('.sheet', d).scrollTop = 0; }
 function fecha(id) {
   const d = $('#' + id); if (d.hidden || d.classList.contains('sai')) return;
   if (d.contains(document.activeElement)) document.activeElement.blur();
@@ -200,15 +199,13 @@ function aplicaTema() {
 // Posição da tela na barra: define de que lado a próxima entra.
 function posAba() { return abasOn().indexOf(tab); }
 function go(t, sub = '') {
-  const antes = posAba(), esp = espaco();
+  const antes = posAba();
   tab = t;
   if (t === 'mais') mPane = MAIS[sub] ? sub : '';
-  const depois = posAba(), mudou = espaco() !== esp;
-  if (mudou) montaAbas(); else marcaAbas();
-  $('#esp').hidden = t === 'mais' && !!mPane;
-  $$('#esp [data-esp]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.esp === ESP_INI[espaco()]));
+  if (t === 'fatura') { fFil = null; fKeep = new Set(); }
+  marcaAbas();
   $$('.tab').forEach((s) => { s.hidden = s.id !== 't-' + t; });
-  entra($('#t-' + t), mudou ? (espaco() === 'fatura' ? 1 : -1) : Math.sign(depois - antes));
+  entra($('#t-' + t), Math.sign(posAba() - antes));
   render();
   window.scrollTo({ top: 0, behavior: 'auto' });
   history.replaceState(null, '', '#' + t + (t === 'mais' && mPane ? '/' + mPane : ''));
@@ -217,7 +214,6 @@ const ICO = {
   hoje: '<rect x="2.5" y="12" width="16" height="7.5" rx="3.75"/><ellipse cx="18.5" cy="15.75" rx="2.6" ry="3.75"/><path d="M5 12c.8-1.8 2.6-2 3.6-.8 1-1.4 3-1.4 3.8 0 1-1.2 2.8-1 3.4.8"/><path d="M9.5 9.5c0-2 1.2-3.2 2.8-3.4M12.3 6.1c.2 1.4-.4 2.4-1.6 2.8"/>',
   mais: '<circle cx="12" cy="12" r="3"/><path d="M12 2.8l1.3 2.4 2.6-.8.8 2.6 2.4 1.3-1 2.5 1.9 1.8-1.9 1.8 1 2.5-2.4 1.3-.8 2.6-2.6-.8L12 21.2l-1.3-2.4-2.6.8-.8-2.6-2.4-1.3 1-2.5L4 12l1.9-1.8-1-2.5 2.4-1.3.8-2.6 2.6.8z"/>',
   fatura: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/>',
-  rateio: '<circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2.5 19c.6-3.2 2.9-5 5.5-5s4.9 1.8 5.5 5M13.5 15.2c.9-.8 2.1-1.2 3.5-1.2 2.3 0 4 1.5 4.5 5"/>',
   orc: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8"/>',
   prev: '<path d="M3 17l5-5 4 3 7-8"/><path d="M15 7h4v4"/>',
   parc: '<path d="M3 8l9-4 9 4v8l-9 4-9-4z"/><path d="M3 8l9 4 9-4M12 12v8"/>',
@@ -228,11 +224,9 @@ const ICO = {
   aj: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
   inv: '<path d="M12 21v-8"/><path d="M12 13c-4.2 0-6.5-2.6-6.5-6.5 4.2 0 6.5 2.6 6.5 6.5zM12 11c0-3.8 2.2-6.5 6.5-6.5 0 3.8-2.2 6.5-6.5 6.5z"/><path d="M7 21h10"/>',
 };
-const ABAS = { hoje: 'Meu mês', fatura: 'Fatura', rateio: 'Dividir', mais: 'Mais' };
-// Dois espaços: o dia a dia (só seu) e a fatura. Cada um tem a sua barra.
-const DA_FATURA = ['fatura', 'rateio'], ESP_INI = { dia: 'hoje', fatura: 'fatura' };
-const espaco = () => (DA_FATURA.includes(tab) ? 'fatura' : 'dia');
-const abasOn = () => (espaco() === 'fatura' ? DA_FATURA : ['hoje', 'mais']);
+// Duas áreas que não se misturam: o que você lança e a fatura do banco.
+const ABAS = { hoje: 'Avulsos', fatura: 'Fatura', mais: 'Mais' };
+const abasOn = () => Object.keys(ABAS);
 const svgIco = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICO[k]}</svg>`;
 function montaAbas() {
   $('#tabs').innerHTML = '<span class="lens" aria-hidden="true"><i></i></span>'
@@ -259,7 +253,6 @@ function moveLente() {
   if (dist > 4) { lens.classList.remove('flui'); void lens.offsetWidth; lens.classList.add('flui'); }
 }
 addEventListener('resize', () => { const l = $('#tabs .lens'); if (l) { l.style.width = ''; moveLente(); } });
-$('#esp').addEventListener('click', (e) => { const b = e.target.closest('[data-esp]'); if (b && b.dataset.esp !== tab) go(b.dataset.esp); });
 function abreAba(k) { go(k); }
 $('#tabs').addEventListener('click', (e) => {
   if (arrasto.ignora) { arrasto.ignora = false; e.preventDefault(); e.stopPropagation(); return; }
@@ -314,7 +307,7 @@ document.addEventListener('click', (e) => {
 function render() {
   aplicaTema();
   setEu(S.cfg.eu); setCats(S.cfg.cats, S.cfg.catAlias);
-  ({ hoje: rHoje, fatura: rFatura, rateio: rRateio, mais: rMais })[tab]();
+  ({ hoje: rHoje, fatura: rFatura, mais: rMais })[tab]();
 }
 
 /* ================= HOJE ================= */
@@ -353,7 +346,6 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#vista').hidd
 $('#h-prev').addEventListener('click', () => { hMes = ymAdd(hMes, -1); hCat = ''; rHoje(); });
 $('#h-next').addEventListener('click', () => { hMes = ymAdd(hMes, 1); hCat = ''; rHoje(); });
 $('#h-q').addEventListener('input', () => rHoje());
-$('#h-fat').addEventListener('click', () => { S.cfg.diaFat = !S.cfg.diaFat; save(); rHoje(); });
 $('#h-catb').addEventListener('click', () => {
   if (hCat) { hCat = ''; rHoje(); return; }
   const l = $('#h-leg'); l.hidden = !l.hidden; $('#h-catb').setAttribute('aria-expanded', !l.hidden);
@@ -378,8 +370,8 @@ function lembreteBackup() {
   if (S.cfg.backupAdiado && S.cfg.backupAdiado > hoje) return '';
   const dias = (d) => Math.round((parseISO(hoje) - parseISO(d)) / 864e5);
   if (S.cfg.backupEm) { const n = dias(S.cfg.backupEm); return n >= 30 ? `Seu último backup foi há ${n} dias.` : ''; }
-  const primeiro = S.tx.reduce((m, t) => (t.data < m ? t.data : m), hoje);
-  return S.tx.length >= 20 || dias(primeiro) >= 7 ? 'Hora de um backup.' : '';
+  const primeiro = Math.min(...S.tx.map((t) => t.criado || 0));
+  return S.tx.length >= 20 || Date.now() - primeiro >= 7 * 864e5 ? 'Hora de um backup.' : '';
 }
 $('#h-alert').addEventListener('click', (e) => {
   const b = e.target.closest('[data-bk]'); if (!b) return;
@@ -399,19 +391,14 @@ function rHoje() {
   const cur = ym(todayStr());
   $('#h-mes').textContent = cap(ymLabel(hMes, true)).replace(` de ${cur.slice(0, 4)}`, '');
   $('#h-next').disabled = hMes >= cur;
-  const mine = (t) => t.tipo === 'Receita' || (t.quem?.length ? t.quem.includes(eu()) : t.origem === 'manual');
-  // Aqui entra só o que você lançou. O que veio apenas da fatura fica à parte, e um toque soma.
+  // Só o que você lançou. O que veio apenas da fatura mora na aba Fatura.
   const livre = (t) => t.origem === 'manual' || t.lanc;
-  const todos = S.tx.filter((t) => ym(t.data) === hMes && t.tipo !== 'Pagamento' && mine(t));
-  const rows = S.cfg.diaFat ? todos : todos.filter(livre);
-  const gastos = rows.filter((t) => counts(t));
+  const mine = (t) => t.tipo === 'Receita' || !t.quem?.length || t.quem.includes(eu());
+  const rows = S.tx.filter((t) => ym(t.data) === hMes && t.tipo !== 'Pagamento' && livre(t));
+  const gastos = rows.filter((t) => counts(t) && mine(t));
   const parte = (t) => (t.quem?.length ? shareOf(t, eu()) : t.valor);
   const tot = sum(gastos, parte);
   contaAte($('#h-tot'), tot);
-  const soFat = r2(sum(todos.filter((t) => !livre(t) && counts(t)), parte));
-  $('#h-fat').hidden = Math.abs(soFat) < 0.01;
-  $('#h-fat').textContent = `${S.cfg.diaFat ? 'Com' : '+'} ${brl(soFat)} da fatura`;
-  $('#h-fat').setAttribute('aria-pressed', !!S.cfg.diaFat); $('#h-fat').classList.toggle('on', !!S.cfg.diaFat);
   // Comparação com o mesmo dia do mês passado, sempre pelos seus lançamentos.
   const ant = ymAdd(cur, -1), ate = `${ant}-${todayStr().slice(8)}`;
   const meus = S.tx.filter((t) => livre(t) && counts(t) && mine(t));
@@ -433,30 +420,56 @@ function rHoje() {
 
   const al = $('#h-alert');
   const lembra = lembreteBackup();
-  if (!S.cfg.eu) { al.className = 'alert'; al.innerHTML = 'Para começar, diga seu nome e quem divide gastos com você em <button type="button" data-m="aj">Mais › Ajustes</button>.'; al.hidden = false; }
+  if (!S.cfg.eu) { al.className = 'alert soft'; al.innerHTML = nomeForm(); al.hidden = false; }
   else if (lembra) { al.className = 'alert soft'; al.innerHTML = `<span>${lembra}</span><span class="bk"><button type="button" class="btn sm pri" data-bk="agora">Fazer backup</button><button type="button" class="btn sm" data-bk="depois">Depois</button></span>`; al.hidden = false; }
   else al.hidden = true;
 
   const q = norm($('#h-q').value);
-  const list = rows.filter((t) => (!hCat || t.cat === hCat) && (!q || norm(t.desc + ' ' + (t.obs || '')).includes(q)))
+  const list = rows.filter((t) => (!hCat || t.cat === hCat) && (!q || norm([t.av || '', t.desc, t.obs || ''].join(' ')).includes(q)))
     .sort((a, b) => b.data.localeCompare(a.data) || (b.criado || 0) - (a.criado || 0));
   const days = new Map();
   for (const t of list) { if (!days.has(t.data)) days.set(t.data, []); days.get(t.data).push(t); }
   $('#h-list').innerHTML = [...days].map(([d, ts]) => {
     const dt = sum(ts.filter(counts), parte);
     return `<div class="day"><span>${esc(dayLabel(d))}</span>${dt ? `<b>${brl(dt)}</b>` : ''}</div><ul class="entries">${ts.map(entry).join('')}</ul>`;
-  }).join('') || `<p class="empty">${q || hCat ? 'Nada encontrado.' : `Nada em ${ymLabel(hMes, true)}.`}</p>`;
+  }).join('') || `<p class="empty">${q || hCat ? 'Nada encontrado.' : `Nenhum gasto em ${ymLabel(hMes, true)}.`}</p>`;
+  rDeve();
 }
 function entry(t) {
   const rec = t.tipo === 'Receita';
-  const v = rec ? t.valor : t.quem?.length ? shareOf(t, eu()) : t.valor;
-  const outros = (t.quem || []).filter((p) => p !== eu());
-  const meta = rec ? 'Entrada' : [t.cat, t.cartao ? cardName(t.cartao) : 'Pix', t.parc, outros.length ? `dividido com ${outros.join(', ')}` : ''].filter(Boolean).join(' · ');
-  const st = rec || !t.cartao ? '' : t.origem === 'pdf' ? '<span class="st ok" title="Conferido na fatura">✓ fatura</span>' : '<span class="st" title="Quando a fatura chegar, junta com a linha dela">espera a fatura</span>';
+  const outros = (t.quem || []).filter((p) => p !== eu()), alheio = !rec && outros.length && !t.quem.includes(eu());
+  const v = rec || alheio || !t.quem?.length ? t.valor : shareOf(t, eu());
+  const meta = rec ? 'Entrada' : [t.cat, t.cartao ? cardName(t.cartao) : 'Pix', t.parc, alheio ? `de ${outros.join(', ')}, não soma` : outros.length ? `dividido com ${outros.join(', ')}` : ''].filter(Boolean).join(' · ');
   return `<li tabindex="0" data-id="${t.id}" class="${t.off ? 'off' : ''}${t.origem === 'pdf' ? ' fixa' : ''}">`
-    + `<span class="d">${esc(nice(t.desc))}</span><span class="m">${esc(meta)}</span>`
-    + `<span class="x ${rec || v < 0 ? 'pos' : ''}">${rec ? '+' : ''}${brl(v)}${st}</span></li>`;
+    + `<span class="d">${esc(nice(t.av || t.desc))}</span><span class="m">${esc(meta)}</span>`
+    + `<span class="x ${rec || v < 0 ? 'pos' : ''}${alheio ? ' mut' : ''}">${rec ? '+' : ''}${brl(v)}</span></li>`;
 }
+// Seu nome: pedido na própria tela, só na primeira vez.
+const nomeForm = () => '<form class="nome-f" data-nome><label>Como você se chama?<input autocomplete="off" autocapitalize="words" enterkeyhint="done" maxlength="30" placeholder="Seu nome"></label><button type="submit" class="btn pri">Pronto</button></form>';
+document.addEventListener('submit', (e) => {
+  const f = e.target.closest('[data-nome]'); if (!f) return;
+  e.preventDefault();
+  const n = $('input', f).value.trim(); if (!n) return;
+  S.cfg.eu = n; save(); render();
+});
+// Avulso no Pix que você pagou por alguém. Fica aqui até você marcar que recebeu; não vai para a fatura.
+function deveItens(p) {
+  const itens = [];
+  for (const t of S.tx) {
+    if (t.cartao || t.origem !== 'manual' || !counts(t) || !t.quem?.length) continue;
+    const k = fatKeyFor(t.data, S.cfg.fech || 28, S.cfg.venc || 6);
+    for (const [q, v] of Object.entries(splitOf(t))) if (q !== eu() && (!p || p === q) && !t.rec?.[q] && !S.cfg.pagos[k]?.[q]) itens.push({ t, v, p: q });
+  }
+  return itens.sort((x, y) => x.t.data.localeCompare(y.t.data));
+}
+function rDeve() {
+  const per = {};
+  for (const i of deveItens()) per[i.p] = r2((per[i.p] || 0) + i.v);
+  const ps = byPessoas(Object.keys(per)), ab = abbrs();
+  $('#h-deve').hidden = !ps.length;
+  $('#h-deve').innerHTML = ps.length ? '<h2 class="h">Para receber, no Pix</h2><div class="partes">' + ps.map((p) => `<button type="button" class="parte" data-pes="${esc(p)}">${avHtml(p, ab)}<b>${esc(p)}</b><span class="amt">${brl(per[p])}</span><span class="chev">›</span></button>`).join('') + '</div>' : '';
+}
+$('#h-deve').addEventListener('click', (e) => { const b = e.target.closest('[data-pes]'); if (b) openPes(b.dataset.pes, null); });
 function openEntry(id) {
   const t = S.tx.find((x) => x.id === id);
   if (!t) return;
@@ -713,109 +726,187 @@ function learn(desc, cat) {
   for (const t of S.tx) if (t.tipo !== 'Receita' && mkey(t.desc) === termo) { t.cat = cat; t.nat = natOf(cat); }
 }
 
+// Pessoa nova, de qualquer lugar do app. Devolve o nome como ficou na lista.
+function poePessoa(nome) {
+  const n = (nome || '').trim().replace(/\s+/g, ' '); if (!n) return '';
+  const ja = pessoas().find((p) => norm(p) === norm(n)); if (ja) return ja;
+  S.cfg.pessoas = [...pessoas(), n]; save(); return n;
+}
+function addPesNova() {
+  const i = $('#add-pes'), n = poePessoa(i.value); i.value = ''; if (!n) return;
+  if (!A.quem.includes(n)) A.quem = byPessoas([...A.quem, n]);
+  A.quemTouched = true; renderAdd();
+}
+$('#add-pes').addEventListener('change', addPesNova);
+$('#add-pes').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addPesNova(); } });
+
 /* ================= FATURA ================= */
-let fk = null, fFil = 'all', fKeep = new Set();
+let fk = null, fFil = null, fKeep = new Set();
 const nowK = () => fatKeyFor(todayStr(), S.cfg.fech || 28, S.cfg.venc || 6);
 function fatList() {
   const pixK = S.tx.filter((t) => !t.cartao && t.origem === 'manual' && (t.quem || []).some((p) => p !== eu())).map((t) => fatKeyFor(t.data, S.cfg.fech || 28, S.cfg.venc || 6));
   return [...new Set([...Object.keys(S.fat), ...S.tx.map((t) => t.fat).filter(Boolean), ...pixK, nowK()])].sort().reverse();
 }
-function syncSel(sel) {
-  const ks = fatList();
-  if (!fk || !ks.includes(fk)) fk = Object.keys(S.fat).filter((k) => S.fat[k].fonte === 'pdf').sort().pop() || nowK();
-  opts(sel, ks.map((k) => [k, ymLabel(k, true).replace(/^./, (c) => c.toUpperCase())]), fk);
+// Só faturas que você juntou. O que foi lançado à mão espera na aba Avulsos e entra quando o PDF chega.
+const fatRows = (k) => S.tx.filter((t) => t.fat === k && t.origem === 'pdf' && t.tipo !== 'Pagamento');
+const fatJuntas = () => [...new Set([...Object.keys(S.fat).filter((k) => S.fat[k].fonte === 'pdf'), ...S.tx.filter((t) => t.origem === 'pdf' && t.fat).map((t) => t.fat)])].sort().reverse();
+// Quem divide cada fatura. Cada uma tem a sua lista; gente nova não aparece nas antigas.
+function pesDa(k) {
+  const marc = new Set(fatRows(k).flatMap((t) => t.quem || [])); marc.delete(S.cfg.eu);
+  const l = S.cfg.dentro?.[k] || (marc.size ? [...marc] : pessoas());
+  return byPessoas([S.cfg.eu, ...l].filter(Boolean));
 }
-$('#f-sel').addEventListener('change', (e) => { fk = e.target.value; fFil = 'all'; fKeep = new Set(); rFatura(); });
-function syncSelR(sel) {
-  syncSel(sel);
-  opts(sel, fatList().map((k) => [k, cicloTxt(k)]), fk);
-}
-$('#r-sel').addEventListener('change', (e) => { fk = e.target.value; rRateio(); });
-$('#f-imp').addEventListener('click', () => openImport());
-$('#f-go').addEventListener('click', () => go('rateio'));
-$('#f-all').addEventListener('click', () => {
-  const ts = S.tx.filter((t) => t.fat === fk && isPend(t) && t.quem?.length);
-  for (const t of ts) Object.assign(t, { conf: false, quemEd: true, auto: false });
-  save(); rFatura();
-  flash(`${ts.length} compras confirmadas.`, 'ok', () => { for (const t of ts) t.conf = true; save(); rFatura(); });
-});
+function poeDentro(k, l) { (S.cfg.dentro ||= {})[k] = l.filter((p) => p !== S.cfg.eu); }
+// Enquanto você não disser quem participou, ninguém aparece marcado.
+const marcados = (t) => (isPend(t) ? [] : [...(t.quem || [])]);
+const nomeFat = (k) => `fatura de ${ymLabel(k, true)}`;
+const nCompras = (n) => `${n} ${n === 1 ? 'compra' : 'compras'}`;
+$('#f-sel').addEventListener('change', (e) => { fk = e.target.value; fFil = null; fKeep = new Set(); rFatura(); });
 $('#f-fil').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (b) { fFil = b.dataset.f; fKeep = new Set(); rFatura(); } });
 
+// A conta fecha sempre assim: partes + falta dividir + não contadas + diferença do banco = total da fatura.
+function contaFat(k) {
+  const d = ratData(k), banco = S.fat[k]?.total ?? null;
+  const falta = r2(sum(d.sem, (t) => t.valor)), fora = r2(sum(d.fora, (t) => t.valor));
+  const partes = r2(sum(Object.values(d.per), (o) => o.v)), total = banco ?? r2(d.total + fora);
+  return { ...d, falta, naoConta: fora, partes, total, dif: r2(total - partes - falta - fora) };
+}
 function rFatura() {
-  syncSel($('#f-sel'));
-  const k = fk;
-  const ft = fatTotal(S, k);
-  const rows = S.tx.filter((t) => t.fat === k && t.tipo !== 'Pagamento')
-    .sort((a, b) => (a.cartao || '').localeCompare(b.cartao || '') || a.data.localeCompare(b.data));
-  const ativos = rows.filter((t) => !t.off);
-  const pend = ativos.filter(isPend);
-  $('#f-tot').textContent = brl(ft.banco ?? ft.soma);
-  $('#f-tot-s').textContent = `vence ${dmLabel(vencOf(k))} · ${ativos.length} ${ativos.length === 1 ? 'compra' : 'compras'}${ft.fechada ? '' : ' · ainda aberta'}`;
-  const pct = ativos.length ? (ativos.length - pend.length) / ativos.length : 0;
-  $('#f-prog-bar').style.width = (pct * 100).toFixed(1) + '%';
-  $('#f-prog').textContent = !ativos.length ? 'Nenhuma compra nesta fatura ainda. Suba o PDF quando ela fechar.'
-    : pend.length ? `${ativos.length - pend.length} de ${ativos.length} conferidas` : 'Tudo conferido';
-  const ck = $('#f-check');
-  if (ft.fechada && ft.banco != null) {
-    const dif = r2(ft.banco - ft.soma);
-    ck.hidden = false;
-    if (Math.abs(dif) < 0.02) { ck.className = 'note ok'; ck.textContent = `Conferido: a soma das compras bate com o total do banco.`; }
-    else { ck.className = 'note'; ck.textContent = `As compras somam ${brl(ft.soma)}, ${brl(Math.abs(dif))} ${dif < 0 ? 'a mais' : 'a menos'} que o total do banco. Pode ser saldo anterior ou encargo.`; }
-  } else ck.hidden = true;
+  const ks = fatJuntas(), vazia = !ks.length;
+  if (!ks.includes(fk)) fk = ks[0] || null;
+  $('#f-vazia').hidden = !vazia; $('#f-top').hidden = vazia; $('#f-topo').hidden = vazia; $('#f-compras').hidden = vazia;
+  opts($('#f-sel'), ks.map((k) => [k, cap(ymLabel(k, true)).replace(' de ', ' ')]), fk);
+  const k = fk, c = vazia ? { per: {}, sem: [], fora: [], rows: [], falta: 0, naoConta: 0, dif: 0, total: 0 } : contaFat(k);
+  const rows = vazia ? [] : fatRows(k), n = c.rows.length, pend = c.sem.length;
+  $('#f-tot').textContent = brl(c.total);
+  if (!vazia) $('#f-tot-s').textContent = `vence ${dmLabel(vencOf(k))} · ${nCompras(n)}`;
+  $('#f-prog-bar').style.width = (n ? (n - pend) / n * 100 : 0).toFixed(1) + '%';
+  rPartes(k, c);
 
-  const cards = [...new Set(ativos.map((t) => t.cartao))];
-  const fil = [['all', 'Todas', ativos.length], ['pend', 'A conferir', pend.length], ...cards.map((c) => [c, c ? cardName(c) : 'Pix', ativos.filter((t) => t.cartao === c).length])];
-  if (!fil.some(([f]) => f === fFil)) fFil = 'all';
-  $('#f-fil').innerHTML = fil.map(([f, l, n]) => `<button type="button" class="fc" data-f="${esc(f)}" aria-pressed="${fFil === f}">${esc(l)} <span class="n">${n}</span></button>`).join('');
-  if (fFil === 'pend') for (const t of pend) fKeep.add(t.id);
-  const vis = fFil === 'all' ? rows : fFil === 'pend' ? rows.filter((t) => fKeep.has(t.id)) : rows.filter((t) => t.cartao === fFil);
-  const prontas = pend.filter((t) => t.quem?.length);
-  $('#f-all').hidden = prontas.length < 2;
-  $('#f-all').textContent = `✓ Confirmar as ${prontas.length} que já têm pessoa`;
-  $('#f-hint').hidden = true;
-  $('#f-tbl').hidden = !rows.length;
-  $('#f-tbl').innerHTML = '<div class="th"><span>Data</span><span>Cartão</span><span>Compra</span><span>Parc.</span><span>Valor</span><span>Quem</span></div>'
-    + (vis.map(fRow).join('') || `<p class="empty">${fFil === 'pend' ? 'Nada para conferir. 🎉' : 'Nada aqui.'}</p>`);
-  const pags = S.tx.filter((t) => t.fat === k && t.tipo === 'Pagamento');
-  $('#f-pag').textContent = pags.length ? `Pagamento de ${brl(Math.abs(sum(pags, (t) => t.valor)))} da fatura anterior não entra no rateio.` : '';
-  $('#f-go').hidden = !ativos.length;
+  // Compras
+  if (!fFil) fFil = pend ? 'pend' : 'all';
+  $('#f-fil').innerHTML = [['pend', 'Falta dividir', pend], ['all', 'Todas', rows.length]]
+    .map(([f, l, q]) => `<button type="button" class="fc" data-f="${f}" aria-pressed="${fFil === f}">${l} <span class="n">${q}</span></button>`).join('');
+  if (fFil === 'pend') for (const t of c.sem) fKeep.add(t.id);
+  const vis = (fFil === 'pend' ? rows.filter((t) => fKeep.has(t.id)) : rows)
+    .sort((x, y) => (x.cartao || '').localeCompare(y.cartao || '') || x.data.localeCompare(y.data));
+  const lote = $('#f-lote');
+  lote.hidden = n < 2; lote.textContent = pend > 1 ? `Dividir as ${pend} de uma vez` : 'Mudar todas de uma vez';
+  lote.classList.toggle('soft', pend > 1);
+  if (pend === 1) lote.hidden = true;
+  $('#f-hint').hidden = !vis.length;
+  const cards = [...new Set(rows.map((t) => t.cartao))];
+  $('#f-tbl').innerHTML = cards.map((x) => {
+    const ts = vis.filter((t) => t.cartao === x); if (!ts.length) return '';
+    const p = ts.filter(isPend).length;
+    return (cards.length > 1 ? `<div class="day f-card"><span>${esc(cardLabel(x))}</span>${p > 1 ? `<button type="button" class="ql" data-lote="${esc(x)}">Dividir as ${p} juntas</button>` : ''}</div>` : '') + `<div class="tbl">${ts.map(fRow).join('')}</div>`;
+  }).join('') || (pend || !n ? '' : '<p class="empty">Nada falta dividir.</p>');
+  const pags = S.tx.filter((t) => t.fat === k && t.origem === 'pdf' && t.tipo === 'Pagamento');
+  $('#f-pag').textContent = pags.length ? `O pagamento de ${brl(Math.abs(sum(pags, (t) => t.valor)))} da fatura anterior não entra na conta.` : '';
+}
+function rPartes(k, c) {
+  const ab = abbrs(), ps = k ? byPessoas([...pesDa(k), ...Object.keys(c.per)]) : pessoas();
+  const lin = (p) => {
+    const o = c.per[p], v = o?.v || 0, sou = p === eu(), rest = k ? restaDe(k, p, v) : 0;
+    const st = !k ? '' : sou ? '' : o && Math.abs(rest) < 0.01 ? '<small class="ok">pagou ✓</small>' : o && rest !== v ? `<small>pagou ${brl(r2(v - rest))}, ${rest > 0 ? `falta ${brl(rest)}` : `${brl(-rest)} a mais`}</small>` : '';
+    const dentro = `${avHtml(p, ab)}<span class="nm"><b>${esc(p)}${sou ? ' (você)' : ''}</b>${st}</span>`;
+    return k ? `<button type="button" class="parte${o ? '' : ' zero'}" data-pes="${esc(p)}">${dentro}<span class="amt">${brl(v)}</span><span class="chev">›</span></button>` : `<div class="parte">${dentro}</div>`;
+  };
+  $('#f-partes').innerHTML = (S.cfg.eu ? '' : nomeForm()) + ps.map(lin).join('');
+  $('#f-pes-f').hidden = !S.cfg.eu;
+  const fora = k ? pessoas().filter((p) => !ps.includes(p)) : [];
+  $('#f-fora').innerHTML = fora.map((p) => `<button type="button" class="oc" data-volta="${esc(p)}">＋ ${esc(p)}</button>`).join('');
+  $('#f-fora').hidden = !fora.length;
+  if (!k) { $('#f-fecha').innerHTML = ''; return; }
+  const l = (t, v, cl = '') => `<div class="fl ${cl}"><span>${t}</span><b>${brl(v)}</b></div>`;
+  $('#f-fecha').innerHTML = (c.sem.length ? `<button type="button" class="fl falta" data-vai><span>Falta dividir · ${nCompras(c.sem.length)}</span><b>${brl(c.falta)}</b></button>` : '')
+    + (c.fora.length ? l(`Não contadas · ${nCompras(c.fora.length)}`, c.naoConta) : '')
+    + (Math.abs(c.dif) >= 0.01 ? l(c.dif > 0 ? 'Saldo anterior ou encargo do banco' : 'Crédito ou desconto do banco', c.dif) : '')
+    + (c.sem.length ? '' : `<div class="fl certo"><span>Tudo dividido ✓</span><span>${Object.keys(c.per).length > 1 || c.fora.length || Math.abs(c.dif) >= 0.01 ? 'soma o total da fatura' : ''}</span></div>`);
+}
+$('#f-partes').addEventListener('click', (e) => { const b = e.target.closest('[data-pes]'); if (b) openPes(b.dataset.pes, fk); });
+$('#f-fecha').addEventListener('click', (e) => { if (!e.target.closest('[data-vai]')) return; fFil = 'pend'; fKeep = new Set(); rFatura(); $('#f-compras').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' }); });
+$('#f-pes-f').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const i = $('#f-pes'), txt = i.value.trim(); if (!txt) { i.focus(); return; }
+  const ja = pessoas().find((p) => norm(p) === norm(txt)), dentro = ja && (!fk || pesDa(fk).includes(ja));
+  i.value = '';
+  if (dentro) { flash(`${ja} já está aqui.`, 'bad'); return; }
+  const n = ja || poePessoa(txt); voltaPes(n);
+  if (fk) flash(`${n} entrou. Agora toque nesse nome nas compras.`);
+});
+$('#f-fora').addEventListener('click', (e) => { const b = e.target.closest('[data-volta]'); if (b) voltaPes(b.dataset.volta); });
+function voltaPes(n) {
+  if (fk) poeDentro(fk, [...pesDa(fk), n]);
+  save(); rFatura();
 }
 function fRow(t) {
   const tags = [t.tipo === 'Estorno' ? '<span class="tag acc">estorno</span>' : '',
-    t.div ? '<span class="tag acc">valores próprios</span>' : '', '', t.off ? '<span class="tag">não conta</span>' : ''].join('');
+    t.div && !isPend(t) ? '<span class="tag acc">valores diferentes</span>' : '', t.off ? '<span class="tag">não conta</span>' : ''].join('');
+  const q = marcados(t);
   return `<div class="tr${isPend(t) ? ' pend' : ''}" data-id="${t.id}">`
     + `<button type="button" class="c-desc">${esc(nice(t.desc))}</button>`
-    + `<span class="c-meta"><span class="c-d">${dmLabel(t.data)}</span><span class="c-c">${esc(t.cartao ? (S.cfg.cartoes[t.cartao]?.nome ? S.cfg.cartoes[t.cartao].nome + ' ' : '') + t.cartao : 'Pix')}</span><span class="c-p">${esc(t.parc || '')}</span><span class="c-x">${tags}</span></span>`
-    + `<span class="c-val${t.valor < 0 ? ' neg' : ''}">${brl(t.valor)}</span>`
-    + `<div class="c-who">${chipsPessoas(t.quem || [], { full: false, extra: t.quem || [] })}${t.conf && t.quem?.length && !t.off ? '<button type="button" class="okb" data-ok aria-label="Está certo assim">✓</button>' : ''}</div></div>`;
+    + `<span class="c-meta"><span>${dmLabel(t.data)}</span>${t.parc ? `<span>· parcela ${esc(t.parc)}</span>` : ''}${tags}</span>`
+    + `<span class="c-val${t.valor < 0 ? ' neg' : ''}">${brl(t.valor)}${q.length > 1 && !t.div ? `<small>${brl(Math.abs(splitOf({ valor: t.valor, quem: q })[q.find((p) => p !== eu())]))} cada</small>` : ''}</span>`
+    + (t.off ? '' : `<div class="c-who" role="group" aria-label="Quem participou">${chipsPessoas(q, { so: pesDa(t.fat), extra: q })}</div>`) + '</div>';
 }
 $('#f-tbl').addEventListener('click', (e) => {
+  const lt = e.target.closest('[data-lote]'); if (lt) { openLote(lt.dataset.lote); return; }
   const tr = e.target.closest('[data-id]');
   if (!tr) return;
   const t = S.tx.find((x) => x.id === tr.dataset.id);
-  if (e.target.closest('[data-ok]')) { Object.assign(t, { conf: false, quemEd: true, auto: false }); save(); rFatura(); return; }
   const chip = e.target.closest('[data-p]');
   if (chip) { togglePessoa(t, chip.dataset.p); return; }
-  if (e.target.closest('.c-desc')) openRow(t);
+  if (!e.target.closest('.c-who')) openRow(t);
 });
+// Vale só para a compra tocada: nenhuma outra muda junto.
 function togglePessoa(t, p) {
-  const s = new Set(t.quem || []);
+  const s = new Set(marcados(t));
   s.has(p) ? s.delete(p) : s.add(p);
-  t.quem = byPessoas([...s]);
-  delete t.div;
-  Object.assign(t, { conf: false, quemEd: true, auto: false });
-  // Mesma loja, mesmo cartão, nesta fatura, que você ainda não mexeu: recebe a mesma divisão.
-  const iguais = S.tx.filter((o) => o !== t && o.fat === t.fat && o.tipo !== 'Pagamento' && o.cartao === t.cartao
-    && mkey(o.desc) === mkey(t.desc) && (!o.quemEd || o.auto));
-  for (const o of iguais) { o.quem = [...t.quem]; delete o.div; Object.assign(o, { conf: false, quemEd: true, auto: true }); }
+  divide(t, [...s]);
   save(); rFatura();
-  if (iguais.length) flash(`Aplicado também a ${iguais.length} ${iguais.length === 1 ? 'compra igual' : 'compras iguais'} desta fatura.`);
 }
+function divide(t, quem) { t.quem = byPessoas(quem); delete t.div; Object.assign(t, { conf: false, quemEd: true, auto: false }); }
+// Guarda como estava, para o "Desfazer".
+function fotoTx(ts) {
+  const cp = ts.map((t) => [t, JSON.parse(JSON.stringify({ quem: t.quem || [], div: t.div || null, conf: !!t.conf, quemEd: !!t.quemEd, auto: !!t.auto }))]);
+  return () => { for (const [t, o] of cp) { Object.assign(t, o); if (!o.div) delete t.div; } };
+}
+
+/* ---------- várias compras de uma vez ---------- */
+const LT = { ts: [], quem: [] };
+$('#f-lote').addEventListener('click', () => openLote(null));
+function openLote(card) {
+  const rows = fatRows(fk).filter((t) => counts(t) && (card === null || t.cartao === card)), pend = rows.filter(isPend);
+  LT.ts = pend.length ? pend : rows; LT.quem = [];
+  $('#lt-t').textContent = pend.length ? `Dividir ${nCompras(LT.ts.length)}` : 'Mudar todas as compras';
+  $('#lt-s').textContent = [card ? cardLabel(card) : '', brl(sum(LT.ts, (t) => t.valor)), pend.length ? 'as já divididas não mudam' : 'troca a divisão que já estava feita'].filter(Boolean).join(' · ');
+  rLote(); abre('d-lote');
+}
+function rLote() {
+  $('#lt-quem').innerHTML = chipsPessoas(LT.quem, { lg: true, so: pesDa(fk) });
+  const per = {}; for (const t of LT.ts) for (const [p, v] of Object.entries(splitOf({ valor: t.valor, quem: LT.quem }))) per[p] = r2((per[p] || 0) + v);
+  $('#lt-each').textContent = LT.quem.length ? LT.quem.map((p) => `${p} ${brl(per[p])}`).join(' · ') : 'Toque em quem divide estas compras.';
+  $('#lt-ok').disabled = !LT.quem.length;
+}
+$('#lt-quem').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-p]'); if (!b) return;
+  const s = new Set(LT.quem); s.has(b.dataset.p) ? s.delete(b.dataset.p) : s.add(b.dataset.p);
+  LT.quem = byPessoas([...s]); rLote();
+});
+$('#lt-ok').addEventListener('click', () => {
+  if (!LT.quem.length) return;
+  const volta = fotoTx(LT.ts), n = LT.ts.length;
+  for (const t of LT.ts) divide(t, LT.quem);
+  if (!fatRows(fk).some(isPend)) fFil = 'all';
+  fecha('d-lote'); save(); rFatura();
+  flash(`${nCompras(n)} ${n === 1 ? 'dividida' : 'divididas'}.`, 'ok', () => { volta(); fFil = null; fKeep = new Set(); save(); rFatura(); });
+});
 
 /* ---------- uma compra: pessoas, valores diferentes ---------- */
 const R = { t: null, quem: [], modo: 'igual', vals: {} };
 function openRow(t) {
-  Object.assign(R, { t, quem: [...(t.quem || [])], modo: t.div ? 'valores' : 'igual', vals: t.div ? { ...t.div } : {} });
+  Object.assign(R, { t, quem: marcados(t), modo: t.div && !t.conf ? 'valores' : 'igual', vals: t.div && !t.conf ? { ...t.div } : {} });
   $('#rw-t').textContent = nice(t.desc);
   $('#rw-info').textContent = [dmLabel(t.data), cardLabel(t.cartao), t.parc ? `parcela ${t.parc}` : '', brl(t.valor)].filter(Boolean).join(' · ');
   $$('input[name=rw-modo]').forEach((r) => { r.checked = r.value === R.modo; });
@@ -829,7 +920,7 @@ function openRow(t) {
 }
 function eqVals() { const o = splitOf({ valor: R.t.valor, quem: R.quem }); R.vals = {}; for (const p of R.quem) R.vals[p] = o[p]; }
 function renderRow() {
-  $('#rw-quem').innerHTML = chipsPessoas(R.quem, { lg: true, extra: R.quem });
+  $('#rw-quem').innerHTML = chipsPessoas(R.quem, { lg: true, extra: R.quem, so: R.t.origem === 'pdf' ? pesDa(R.t.fat) : null });
   $('#rw-modo').hidden = R.quem.length < 2;
   const modo = R.quem.length < 2 ? 'igual' : R.modo;
   if (modo === 'valores') {
@@ -885,56 +976,65 @@ $('#rw-f').addEventListener('submit', (e) => {
 let imp = null;
 function openImport() {
   imp = null;
-  $('#imp-step1').hidden = false; $('#imp-step2').hidden = true; $('#imp-pw-f').hidden = true;
+  $('#imp-step1').hidden = false; $('#imp-step2').hidden = true; $('#imp-pw-f').hidden = true; $('#imp-esc').hidden = false; $('#d-imp-t').textContent = 'Juntar fatura';
   $('#imp-ok').hidden = true; $('#imp-msg').textContent = ''; $('#imp-pw').value = '';
   abre('d-imp');
 }
-$('#imp-file').addEventListener('change', async (e) => {
-  const f = e.target.files[0]; e.target.value = '';
-  if (!f) return;
+// O botão da tela já abre a escolha do arquivo; a janela só aparece para a senha e a conferência.
+async function pegaPdf(e) {
+  const f = e.target.files[0]; if (!f) return;
+  if (e.target.id === 'f-file') openImport();
+  $('#imp-pw-f').hidden = true; 
   imp = { name: f.name, buf: await f.arrayBuffer() };
+  e.target.value = '';
   readImport('');
-});
+}
+$('#f-file').addEventListener('change', pegaPdf);
+$('#imp-file').addEventListener('change', pegaPdf);
 $('#imp-pw-f').addEventListener('submit', (e) => { e.preventDefault(); readImport($('#imp-pw').value); });
 async function readImport(pw) {
   const { readPdf, parseFatura, sha256, PdfPasswordError } = await import('./parser.js');
-  $('#imp-msg').textContent = 'Lendo o PDF…';
+  $('#imp-msg').textContent = 'Lendo o PDF…'; $('#imp-esc').hidden = true;
+  const falha = (m) => { $('#imp-msg').textContent = m; $('#imp-esc').hidden = false; $('#imp-pw-f').hidden = true; };
   try {
     imp.hash = imp.hash || await sha256(imp.buf.slice(0));
     const pages = await readPdf(imp.buf.slice(0), pw);
     $('#imp-pw').value = '';
     const r = parseFatura(pages);
-    if (!r.hasText) { $('#imp-msg').textContent = 'Este PDF não tem texto que dê para ler (parece imagem escaneada). Use o PDF que o banco manda por e-mail.'; return; }
-    if (!r.rows.length) { $('#imp-msg').textContent = 'Abri o PDF, mas não achei compras nele. Confira se é a fatura do cartão.'; return; }
-    if (!r.venc) { $('#imp-msg').textContent = 'Achei as compras, mas não a data de vencimento. Confira se é a fatura do cartão.'; return; }
+    if (!r.hasText) { falha('Este PDF não tem texto que dê para ler (parece imagem escaneada). Use o PDF que o banco manda por e-mail.'); return; }
+    if (!r.rows.length) { falha('Abri o PDF, mas não achei compras nele. Confira se é a fatura do cartão.'); return; }
+    if (!r.venc) { falha('Achei as compras, mas não a data de vencimento. Confira se é a fatura do cartão.'); return; }
     imp.r = r;
     showImport();
   } catch (err) {
     if (err instanceof PdfPasswordError) {
       $('#imp-pw-f').hidden = false;
-      $('#imp-msg').textContent = err.wrong ? 'Senha errada. Tente de novo.' : 'Este PDF tem senha.';
+      $('#imp-msg').textContent = err.wrong ? 'Senha errada. Tente de novo.' : '';
       $('#imp-pw').focus();
-    } else { $('#imp-msg').textContent = 'Não consegui abrir este arquivo como PDF. Confira se é o PDF da fatura.'; console.error(err); }
+    } else { falha('Não consegui abrir este arquivo como PDF. Confira se é o PDF da fatura.'); console.error(err); }
   }
 }
 function showImport() {
   const r = imp.r;
   imp.k = ym(r.venc);
   $('#imp-step1').hidden = true; $('#imp-step2').hidden = false;
-  $('#imp-venc').textContent = `${dmLabel(r.venc)}/${r.venc.slice(0, 4)}`;
-  $('#imp-n').textContent = r.rows.filter((x) => x.tipo !== 'Pagamento').length.toLocaleString('pt-BR');
+  const nc = r.rows.filter((x) => x.tipo !== 'Pagamento').length;
+  $('#d-imp-t').textContent = `Fatura de ${ymLabel(imp.k, true)}`;
+  $('#imp-tot').textContent = brl(r.total ?? r.soma);
+  $('#imp-res').textContent = `vence ${dmLabel(r.venc)} · ${nc} ${nc === 1 ? 'compra' : 'compras'}`;
   const ck = $('#imp-check');
   const dif = r.total != null ? r2(r.total - r.soma) : null;
   if (dif == null) { ck.className = 'note'; ck.textContent = `As compras somam ${brl(r.soma)}. Não achei o total no PDF para conferir.`; }
-  else if (Math.abs(dif) < 0.02) { ck.className = 'note ok'; ck.textContent = `Conferido: a soma das compras bate com o total da fatura, ${brl(r.total)}.`; }
+  else if (Math.abs(dif) < 0.02) { ck.className = 'note ok'; ck.textContent = 'Conferido: a soma das compras bate com o total do banco.'; }
   else { ck.className = 'note'; ck.textContent = `As compras somam ${brl(r.soma)} e a fatura cobra ${brl(r.total)} (diferença de ${brlS(dif)}). Pode ser saldo anterior ou encargo.`; }
   const ruins = (r.check || []).filter((c) => !c.ok);
-  if (r.check?.length) {
-    const t = ruins.length
-      ? ` Atenção: no cartão ${ruins.map((c) => `${c.cartao} li ${brl(c.lido)} e o banco diz ${brl(c.banco)}`).join('; ')}. Pode faltar compra; confira antes de ratear.`
-      : ` Cada um dos ${r.check.length} cartões confere com o total do banco.`;
+  if (r.check?.length && !ruins.length) {
+    ck.className = 'note ok';
+    ck.textContent = 'Conferido: as compras batem com o banco.' + (dif != null && Math.abs(dif) >= 0.02 ? ` ${brl(Math.abs(dif))} ${dif > 0 ? 'a mais é saldo anterior ou encargo' : 'a menos é crédito ou desconto'}.` : '');
+  } else if (r.check?.length) {
+    const t = ` Atenção: no cartão ${ruins.map((c) => `${c.cartao} li ${brl(c.lido)} e o banco diz ${brl(c.banco)}`).join('; ')}. Pode faltar compra; confira antes de dividir.`;
     ck.textContent += t;
-    if (ruins.length) ck.className = 'note';
+    ck.className = 'note';
   }
   imp.plan = planImport(r, imp.k);
   renderPlan();
@@ -965,18 +1065,21 @@ function renderPlan() {
   const passam = sobra.filter((t) => t.origem !== 'pdf' && t.fat === k);
   const li = (ic, txt, det) => `<li><span class="ci">${ic}</span><span>${txt}${det ? `<details><summary>ver</summary><ul>${det}</ul></details>` : ''}</span></li>`;
   const par = (p) => `<li>${esc(nice(p.old.desc))} ${brl(p.old.valor)} → ${esc(nice(p.r.desc))} ${brl(p.r.valor)}${p.old.cartao !== p.r.cartao ? ' (outro cartão)' : ''}${p.how === 'valor' ? ' (valor ajustado)' : ''}</li>`;
-  $('#imp-plan').innerHTML = '<h3>O que vai acontecer</h3><ul class="conc">'
+  // Só chama a atenção quando há dúvida; o resto fica recolhido.
+  $('#imp-plan').innerHTML = `<details class="more"${sus.length ? ' open' : ''}><summary>${sus.length ? 'Confira antes de juntar' : 'O que muda'}</summary><ul class="conc">`
     + (re.length ? li('↺', `Esta fatura já tinha entrado: as <b>${re.length}</b> linhas são as mesmas e ficam como estão. Nada duplica.`) : '')
     + (seus.length ? li('✓', `<b>${seus.length}</b> você já tinha ${seus.length === 1 ? 'lançado: virou uma só' : 'lançado: viram uma só cada'}, sem duplicar.`, seus.map(par).join('')) : '')
     + (novas > 0 ? li('＋', `<b>${novas}</b> ${novas === 1 ? 'entra' : 'entram'} agora (você não tinha lançado).`) : '')
     + (passam.length ? li('→', `<b>${passam.length}</b> que você lançou ${passam.length === 1 ? 'não veio nesta fatura: passa' : 'não vieram nesta fatura: passam'} para a próxima.`, passam.map((t) => `<li>${esc(nice(t.desc))} ${brl(t.valor)} · ${dmLabel(t.data)}</li>`).join('')) : '')
     + sus.map((z, i) => li('⚠', `Você lançou <b>${esc(nice(z.t.desc))}</b> (${brl(z.t.valor)}, ${dmLabel(z.t.data)}) como Pix, mas a fatura tem <b>${esc(nice(z.pr.r.desc))}</b> no mesmo valor.<label class="chk"><input type="checkbox" data-sus="${i}" ${z.on ? 'checked' : ''}> É a mesma compra: juntar</label>`)).join('')
-    + '</ul>';
+    + '</ul></details>';
 }
 $('#imp-plan').addEventListener('change', (e) => { const i = e.target.dataset.sus; if (i != null) { imp.plan.sus[+i].on = e.target.checked; renderPlan(); } });
 $('#imp-ok').addEventListener('click', () => {
   const r = imp.r, k = imp.k;
   for (const c of r.cards) if (!S.cfg.cartoes[c]) S.cfg.cartoes[c] = { nome: '', quem: S.cfg.eu ? [S.cfg.eu] : [], misto: true };
+  // Fatura nova começa com as pessoas da última.
+  if (!S.cfg.dentro?.[k] && !fatRows(k).length) { const u = fatJuntas()[0]; poeDentro(k, u ? pesDa(u) : pessoas()); }
   const { pairs, sobra, sus } = imp.plan;
   for (const z of sus) if (z.on) z.pr.old = z.t;
   // Ninguém é marcado pelo costume da loja. Só a parcela seguinte de uma compra que você já dividiu segue igual, porque é a mesma compra.
@@ -986,7 +1089,6 @@ $('#imp-ok').addEventListener('click', () => {
       && +t.parc?.split('/')[0] === n - 1 && +t.parc.split('/')[1] === de);
     return a.length === 1 ? a[0] : null;
   };
-  let novos = 0, mantidos = 0;
   const usados = new Set(pairs.map((p) => p.old).filter(Boolean));
   const keep = S.tx.filter((t) => !(t.fat === k && t.cartao) && !usados.has(t));
   const out = [];
@@ -995,8 +1097,7 @@ $('#imp-ok').addEventListener('click', () => {
     let t;
     if (old) {
       t = { ...old, data: row.data, desc: row.desc, valor: row.valor, parc: row.parc, cartao: row.cartao, tipo: row.tipo, origem: 'pdf', fat: k };
-      if (old.origem === 'manual') { t.quemEd = true; t.lanc = true; }
-      mantidos++;
+      if (old.origem === 'manual') { t.quemEd = true; t.lanc = true; t.av = old.desc; }
     } else {
       let cat = row.tipo === 'Pagamento' ? OUTROS : c.cat ? resolveCat(c.cat) : categorize(row.desc, row.parc, S.cfg.regras);
       const ant = row.tipo === 'Compra' ? parcelaDe(row) : null;
@@ -1011,14 +1112,12 @@ $('#imp-ok').addEventListener('click', () => {
       t = { id: newId(), origem: 'pdf', criado: Date.now(), ...row, fat: k, cat, nat: natOf(cat), quem, obs: '', conf };
       if (ant) { t.quemEd = true; if (ant.div) { if (ant.valor === row.valor) t.div = { ...ant.div }; else t.conf = true; } }
       if (row.tipo === 'Pagamento') { t.off = true; t.conf = false; }
-      novos++;
     }
     out.push(t);
   }
-  let passou = 0;
   for (const t of sobra) {
     if (t.origem === 'pdf' || t.fat !== k) continue;
-    t.conf = true; t.fat = ymAdd(k, 1); passou++;
+    t.conf = true; t.fat = ymAdd(k, 1);
     t.obs = (t.obs ? t.obs + ' · ' : '') + `não estava na fatura de ${ymLabel(k)}`;
     out.push(t);
   }
@@ -1028,78 +1127,80 @@ $('#imp-ok').addEventListener('click', () => {
   fecha('d-imp');
   imp = null;
   fk = k;
-  const pend = out.filter((t) => t.fat === k && isPend(t)).length;
-  fFil = pend ? 'pend' : 'all';
+  const pend = fatRows(k).filter(isPend).length;
   go('fatura');
-  flash(`Tabela montada: ${novos + mantidos} linhas${mantidos ? `, ${mantidos} que você já tinha lançado` : ''}${passou ? `; ${passou} suas foram para a próxima fatura` : ''}. ${pend ? `${pend === 1 ? 'Falta' : 'Faltam'} ${pend} para conferir.` : 'Tudo conferido.'}`);
+  flash(pend ? `Pronto. ${pend === 1 ? 'Falta' : 'Faltam'} ${nCompras(pend)} para dividir.` : 'Pronto. Tudo já está dividido.');
 });
 
-/* ================= RATEIO ================= */
-// Período do ciclo (fecha num dia, vence no outro) em texto: "30/11 a 29/12".
-const cicloTxt = (k) => { const p = cyclePeriod(k, S.cfg.fech || 28, S.cfg.venc || 6); return `${dmLabel(p.de)} a ${dmLabel(p.ate)}`; };
-// O que entra no acerto de um ciclo: as compras do cartão dessa fatura e os Pix/débitos divididos com alguém no mesmo período.
-const pixDoCiclo = (t, k) => !t.cartao && t.origem === 'manual' && counts(t) && (t.quem || []).some((p) => p !== eu())
-  && fatKeyFor(t.data, S.cfg.fech || 28, S.cfg.venc || 6) === k;
-const itemTxt = (t) => nice(t.desc) + (t.cartao ? '' : ' (Pix)');
+/* ================= A CONTA DE CADA UM ================= */
+const itemTxt = (t) => nice((!t.cartao && t.av) || t.desc);
 function ratData(k) {
-  const rows = S.tx.filter((t) => (t.fat === k && counts(t)) || pixDoCiclo(t, k));
-  const per = {}, sem = [];
+  const todas = fatRows(k), rows = todas.filter((t) => counts(t)), per = {};
+  const sem = rows.filter(isPend);
   for (const t of rows) {
-    if (!t.quem?.length) { sem.push(t); continue; }
+    if (isPend(t)) continue;
     for (const [p, v] of Object.entries(splitOf(t))) { (per[p] ||= { v: 0, itens: [] }); per[p].v += v; per[p].itens.push({ t, v }); }
   }
   for (const p in per) { per[p].v = r2(per[p].v); per[p].itens.sort((a, b) => a.t.data.localeCompare(b.t.data)); }
-  return { rows, per, sem, total: r2(sum(rows, (t) => t.valor)) };
+  return { rows, per, sem, fora: todas.filter((t) => !counts(t)), total: r2(sum(rows, (t) => t.valor)) };
 }
-function rRateio() {
-  syncSelR($('#r-sel'));
-  const k = fk, d = ratData(k);
-  const pagos = (S.cfg.pagos[k] ||= {});
-  const ents = Object.entries(d.per).sort((a, b) => (a[0] === eu()) - (b[0] === eu()) || b[1].v - a[1].v);
-  const outros = ents.filter(([p]) => p !== eu());
-  const aReceber = sum(outros.filter(([p]) => !pagos[p]), ([, o]) => o.v);
-  $('#r-k1').textContent = brl(d.total);
-  $('#r-k2').textContent = brl(aReceber);
-  $('#r-k2s').textContent = outros.length ? `${outros.filter(([p]) => pagos[p]).length} de ${outros.length} pagaram` : 'ninguém além de você';
-  $('#r-k3').textContent = brl(d.per[eu()]?.v || 0);
-  const ck = $('#r-check');
-  const somaPartes = r2(sum(ents, ([, o]) => o.v));
-  ck.hidden = !d.rows.length;
-  if (d.sem.length) { ck.className = 'note'; ck.innerHTML = `${d.sem.length} ${d.sem.length === 1 ? 'compra' : 'compras'} (${brl(sum(d.sem, (t) => t.valor))}) ainda sem dono. <button type="button" id="r-fix">Resolver na Fatura</button>`; }
-  else if (Math.abs(somaPartes - d.total) < 0.01) { ck.className = 'note ok'; ck.textContent = `Fechado: as partes somam ${brl(somaPartes)}, o mesmo total das compras.`; }
-  else { ck.className = 'note bad'; ck.textContent = `As partes somam ${brl(somaPartes)} e as compras ${brl(d.total)}. Confira as compras com valores diferentes.`; }
-  $('#r-fix')?.addEventListener('click', () => { fFil = 'pend'; go('fatura'); });
-  const ab = abbrs();
-  $('#r-list').innerHTML = ents.map(([p, o]) => {
-    const isEu = p === eu();
-    const lin = o.itens.map(({ t, v }) => `<tr><td>${dmLabel(t.data)}</td><td>${esc(itemTxt(t))}${t.parc ? ` <small>${esc(t.parc)}</small>` : ''}${t.quem.length > 1 ? ` <small>· ${t.div ? 'valor combinado' : `÷${t.quem.length}`}</small>` : ''}</td><td>${brl(v)}</td></tr>`).join('');
-    return `<article class="pcard t-${perTone(p)}${pagos[p] && !isEu ? ' pago' : ''}" data-p="${esc(p)}">`
-      + `<header>${avHtml(p, ab)}<div><b>${esc(p)}${isEu ? ' (você)' : ''}</b><small>${o.itens.length} ${o.itens.length === 1 ? 'compra' : 'compras'}${pagos[p] && !isEu ? ' · pago' : ''}</small></div><span class="amt">${brl(o.v)}</span></header>`
-      + `<details><summary>Ver as compras</summary><table class="mini"><tbody>${lin}</tbody></table></details>`
-      + (isEu ? '' : `<div class="acts"><button class="act wa" type="button" data-act="wa">WhatsApp</button><button class="act" type="button" data-act="img">Imagem</button><button class="act" type="button" data-act="copy">Copiar</button>`
-        + `<label class="chk"><input type="checkbox" data-act="pago" ${pagos[p] ? 'checked' : ''}> Pago</label></div>`)
-      + '</article>';
-  }).join('') || '<p class="empty">Nada para dividir nesta fatura ainda.<br>Suba o PDF e marque quem participou de cada compra.</p>';
+// Quanto a pessoa ainda deve nesta fatura. "Pagou" guarda o valor: se a parte mudar depois, aparece a diferença.
+function restaDe(k, p, v) { const x = S.cfg.pagos[k]?.[p]; return x === true ? 0 : r2(v - (x || 0)); }
+
+/* ---------- a conta de uma pessoa: na fatura (k) ou nos avulsos (sem k) ---------- */
+const PS = { p: '', k: null };
+function dadosPes() {
+  if (PS.k) return ratData(PS.k).per[PS.p] || { v: 0, itens: [] };
+  const itens = deveItens(PS.p); return { v: r2(sum(itens, (i) => i.v)), itens };
 }
-$('#r-list').addEventListener('click', async (e) => {
-  const b = e.target.closest('[data-act]');
-  if (!b) return;
-  const p = b.closest('[data-p]').dataset.p, k = fk;
-  const d = ratData(k);
-  const o = d.per[p];
-  if (b.dataset.act === 'pago') { (S.cfg.pagos[k] ||= {})[p] = b.checked; save(); rRateio(); return; }
-  const txt = resumoTxt(p, o, k);
+const titPes = () => (PS.k ? `da ${nomeFat(PS.k)}` : 'dos gastos no Pix');
+function openPes(p, k) { Object.assign(PS, { p, k }); rPes(); abre('d-pes'); }
+function rPes() {
+  const { p, k } = PS, o = dadosPes(), sou = p === eu(), n = o.itens.length, resta = k ? restaDe(k, p, o.v) : o.v, pago = !!k && n > 0 && Math.abs(resta) < 0.01;
+  $('#ps-t').textContent = p + (sou ? ' (você)' : '');
+  $('#ps-v').textContent = brl(o.v);
+  $('#ps-s').textContent = n ? `${nCompras(n)} ${k ? 'na ' + nomeFat(k) : 'no Pix'}${!pago && k && resta !== o.v ? (resta > 0 ? ` · falta ${brl(resta)}` : ` · pagou ${brl(-resta)} a mais`) : ''}` : `Nenhuma compra ainda. Toque em ${p} nas compras de que participou.`;
+  $('#ps-acts').hidden = sou || !n; $('#ps-pago').hidden = sou || !n; $('#ps-fone-l').hidden = sou;
+  $('#ps-pago').textContent = pago ? 'Pagou ✓' : 'Marcar como pago'; $('#ps-pago').setAttribute('aria-pressed', pago);
+  $('#ps-fone').value = S.cfg.fones[p] || '';
+  $('#ps-tira').hidden = sou || !k;
+  $('#ps-itens').innerHTML = o.itens.map(({ t, v }) => `<tr><td>${dmLabel(t.data)}</td><td>${esc(itemTxt(t))}${t.parc ? ` <small>${esc(t.parc)}</small>` : ''}${t.quem.length > 1 ? ` <small>· ${t.div ? 'valor combinado' : `${brl(t.valor)} ÷ ${t.quem.length}`}</small>` : ''}</td><td>${brl(v)}</td></tr>`).join('');
+}
+$('#ps-fone').addEventListener('change', (e) => { const v = e.target.value.trim(); if (v) S.cfg.fones[PS.p] = v; else delete S.cfg.fones[PS.p]; save(); });
+$('#ps-tira').addEventListener('click', () => {
+  const { p, k } = PS, ts = fatRows(k).filter((t) => t.quem?.includes(p)), volta = fotoTx(ts), antes = pesDa(k);
+  for (const t of ts) if (isPend(t)) t.quem = t.quem.filter((x) => x !== p); else divide(t, t.quem.filter((x) => x !== p));
+  poeDentro(k, antes.filter((x) => x !== p));
+  save(); fecha('d-pes'); rFatura();
+  flash(`${p} saiu desta fatura.`, 'ok', () => { volta(); poeDentro(k, antes); save(); rFatura(); });
+});
+$('#d-pes').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const { p, k } = PS, o = dadosPes();
+  if (b.dataset.act === 'pago') {
+    if (k) {
+      const pg = (S.cfg.pagos[k] ||= {});
+      if (Math.abs(restaDe(k, p, o.v)) < 0.01) delete pg[p]; else pg[p] = o.v || true;
+      save(); rPes(); rFatura();
+    } else {
+      for (const i of o.itens) (i.t.rec ||= {})[p] = true;
+      save(); fecha('d-pes'); rHoje();
+      flash(`${p} pagou ${brl(o.v)}.`, 'ok', () => { for (const i of o.itens) delete i.t.rec[p]; save(); rHoje(); });
+    }
+    return;
+  }
+  const txt = resumoTxt(p, o, titPes());
   if (b.dataset.act === 'wa') {
-    let f = (S.cfg.fones[p] || '').replace(/\D/g, '');
+    let f = ($('#ps-fone').value || '').replace(/\D/g, '');
     if (f.length === 10 || f.length === 11) f = '55' + f;
     window.open(`https://wa.me/${f}?text=${encodeURIComponent(txt)}`, '_blank', 'noopener');
   } else if (b.dataset.act === 'copy') {
-    try { await navigator.clipboard.writeText(txt); flash(`Resumo de ${p} copiado.`); } catch { flash('Não consegui copiar.', 'bad'); }
+    try { await navigator.clipboard.writeText(txt); flash(`Conta de ${p} copiada.`); } catch { flash('Não consegui copiar.', 'bad'); }
   } else if (b.dataset.act === 'img') {
     b.disabled = true;
     try {
-      const blob = await resumoImg(p, o, k);
-      const file = new File([blob], `${norm(p).toLowerCase()}-fatura-${k}.png`, { type: 'image/png' });
+      const blob = await resumoImg(p, o, titPes());
+      const file = new File([blob], `${norm(p).toLowerCase()}-${k ? 'fatura-' + k : 'pix'}.png`, { type: 'image/png' });
       if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
       else {
         const a = document.createElement('a');
@@ -1111,11 +1212,11 @@ $('#r-list').addEventListener('click', async (e) => {
     b.disabled = false;
   }
 });
-function resumoTxt(p, o, k) {
+function resumoTxt(p, o, tit) {
   const linhas = o.itens.map(({ t, v }) => `${dmLabel(t.data)} ${itemTxt(t)}${t.parc ? ` (${t.parc})` : ''}: ${brl(v)}${t.quem.length > 1 ? ` (de ${brl(t.valor)})` : ''}`);
-  return [`Oi, ${p}! Sua parte das compras de ${cicloTxt(k)}:`, '', ...linhas, '', `*Total: ${brl(o.v)}*`, S.cfg.pix ? `Pix: ${S.cfg.pix}` : ''].filter((x, i, a) => x !== '' || (i > 0 && a[i - 1] !== '')).join('\n').trim();
+  return [`Oi, ${p}! Sua parte ${tit}:`, '', ...linhas, '', `*Total: ${brl(o.v)}*`, S.cfg.pix ? `Pix: ${S.cfg.pix}` : ''].filter((x, i, a) => x !== '' || (i > 0 && a[i - 1] !== '')).join('\n').trim();
 }
-async function resumoImg(p, o, k) {
+async function resumoImg(p, o, tit) {
   const [tb, tc, ti] = TONES[perTone(p)];
   const F = (w, s) => `${w} ${s}px Fraunces, Georgia, serif`;
   try { await document.fonts.load('800 32px Fraunces'); } catch { /* usa a reserva */ }
@@ -1124,15 +1225,15 @@ async function resumoImg(p, o, k) {
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d');
   const rr = (x, y, w, h, r) => { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); };
+  const fit = (s, max) => { if (g.measureText(s).width <= max) return s; while (s.length > 1 && g.measureText(s + '…').width > max) s = s.slice(0, -1); return s + '…'; };
   g.fillStyle = '#F8F5EF'; g.fillRect(0, 0, W, H);
   g.fillStyle = '#FFFFFF'; rr(48, 48, W - 96, H - 96, 44); g.fill();
   g.fillStyle = tb; rr(48, 48, W - 96, 260, [44, 44, 0, 0]); g.fill();
   g.fillStyle = tc; g.fillRect(48, 300, W - 96, 8);
-  g.fillStyle = ti; g.font = F(700, 34); g.fillText(`Compras de ${cicloTxt(k)}`, 100, 130);
+  g.fillStyle = ti; g.font = F(700, 34); g.fillText(fit(`Sua parte ${tit}`, W - 200), 100, 130);
   g.font = F(800, 72); g.fillText(p, 100, 220);
   g.font = F(600, 30); g.fillText(`${n} ${n === 1 ? 'compra' : 'compras'}`, 100, 272);
   let y = 380;
-  const fit = (s, max) => { if (g.measureText(s).width <= max) return s; while (s.length > 1 && g.measureText(s + '…').width > max) s = s.slice(0, -1); return s + '…'; };
   for (const { t, v } of o.itens) {
     g.fillStyle = '#98A29B'; g.font = F(600, 28); g.fillText(dmLabel(t.data), 100, y + 44);
     g.fillStyle = '#2D3631'; g.font = F(600, 32);
@@ -1729,7 +1830,7 @@ $('#a-pes-f').addEventListener('submit', (e) => {
   const n = $('#a-pes').value.trim();
   if (!n) return;
   if (pessoas().some((p) => norm(p) === norm(n))) { flash(`${n} já está na lista.`, 'bad'); return; }
-  S.cfg.pessoas.push(n); save(); e.target.reset(); rAjustes();
+  poePessoa(n); e.target.reset(); rAjustes();
 });
 async function fazerBackup() {
   const feito = () => { S.cfg.backupEm = todayStr(); delete S.cfg.backupAdiado; save(); };
@@ -1809,7 +1910,7 @@ montaAbas();
 pintaCena();
 {
   const [t, sub] = location.hash.slice(1).split('/');
-  go(['hoje', 'fatura', 'rateio', 'mais'].includes(t) ? t : 'hoje', t === 'mais' ? sub || '' : '');
+  go(ABAS[t] ? t : t === 'rateio' ? 'fatura' : 'hoje', t === 'mais' ? sub || '' : '');
 }
 if (new URLSearchParams(location.search).has('novo')) { history.replaceState(null, '', location.pathname + location.hash); go('hoje'); $('#lz').focus(); }
 // Atualização automática: ao abrir ou voltar ao app, procura versão nova e recarrega sozinho.
