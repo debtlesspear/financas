@@ -905,13 +905,7 @@ input::placeholder{text-overflow:ellipsis}
 #vista .vista-art svg{-webkit-mask-image:linear-gradient(transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(transparent,#000 14%,#000 86%,transparent)}
 #vista.on .vista-art{transform:scale(1.04)}
 
-/* Dois espaços: meu mês e fatura */
-#esp{position:relative;z-index:3;height:42px;margin:0 auto 10px;max-width:300px;background:var(--glass);border:1px solid var(--glass-b);border-radius:999px}
-#esp[hidden]{display:none}
-#esp button{flex:1;border:0;background:none;border-radius:999px;color:var(--muted);font-size:14px;font-weight:600;cursor:pointer;transition:background-color .2s,color .2s}
-#esp button[aria-pressed=true]{background:var(--card);color:var(--fg);box-shadow:0 1px 4px rgba(0,0,0,.1)}
-#esp button:focus-visible{outline:2px solid var(--accent)}
-#h-scene{margin-top:calc(-52px - max(10px,env(safe-area-inset-top)));padding-top:calc(52px + max(10px,env(safe-area-inset-top)));min-height:440px}
+#h-scene{margin-top:calc(-1*max(10px,env(safe-area-inset-top)));padding-top:max(10px,env(safe-area-inset-top));min-height:400px}
 /* Lançar: a barra fica à mão também ao rolar a lista */
 .lanca{position:sticky;top:max(8px,env(safe-area-inset-top));z-index:6;border-radius:28px;padding:6px;background:var(--glass-2);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:1px solid var(--glass-b);box-shadow:var(--glass-hi),var(--glass-sh)}
 .lanca:focus-within{border-color:var(--accent)}
@@ -968,3 +962,68 @@ input::placeholder{text-overflow:ellipsis}
 #d-look .sheet{grid-template-columns:minmax(0,1fr)}
 #bg.propria{opacity:.32}
 #vista.scene{margin:0;padding:0;min-height:0}
+
+/* Duas áreas: avulsos e fatura */
+.partes{display:flex;flex-direction:column}
+.parte{display:grid;grid-template-columns:36px minmax(0,1fr) auto 12px;gap:12px;align-items:center;width:100%;padding:9px 0;border:0;border-top:1px solid var(--line2);background:none;color:inherit;font:inherit;text-align:left}
+button.parte{cursor:pointer}
+.parte:first-child{border-top:0}
+.parte .av{width:36px;height:36px;font-size:13px}
+.parte b{font-weight:600;font-size:16px;overflow-wrap:anywhere}
+.parte .nm small{display:block;font-size:12.5px;color:var(--muted)}
+.parte .nm small.ok{color:var(--accent)}
+.parte .amt{font-weight:700;font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.parte.zero .amt{color:var(--faint);font-weight:500}
+.parte .chev{color:var(--faint)}
+.parte:focus-visible,.pes-nova button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:10px}
+.f-conta .h{margin:16px 0 4px}
+#f-topo[hidden]+.h{margin-top:0}
+.pes-nova{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line2);padding:10px 0 4px}
+.pes-nova[hidden]{display:none}
+.pes-nova input{flex:1;min-width:0}
+.pes-nova button{flex:0 0 44px;height:44px;border:0;border-radius:50%;background:var(--pri);color:var(--on-pri);font-size:19px;cursor:pointer}
+#f-fora{padding:6px 0 4px}
+#f-fecha{margin-top:8px}
+.fl{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--line2);font-size:14.5px;color:var(--muted)}
+.fl b{color:var(--fg);font-variant-numeric:tabular-nums;white-space:nowrap}
+.fl.falta{margin:0 -10px;padding:10px;border:0;border-radius:12px;background:var(--amb-s);color:var(--amb);font-weight:700}
+.fl.falta b{color:inherit}
+button.fl{width:calc(100% + 20px);font:inherit;text-align:left;cursor:pointer}
+/* Ao descer pelas compras, quanto falta continua à vista */
+.f-barra{position:sticky;top:max(6px,env(safe-area-inset-top));z-index:5;margin:0 0 8px -4px;padding:4px;width:max-content;border-radius:999px;background:var(--glass);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+#f-lote:not(.soft){background:none;border:0;box-shadow:none;color:var(--muted);font-weight:600}
+.alert .btn{text-decoration:none}
+#rw-quem,#lt-quem,#add-quem,#f-fora,#f-fil{flex-wrap:wrap;overflow:visible;-webkit-mask:none;mask:none;gap:8px}
+#f-fil.chiprow{margin:0;padding:0;flex-wrap:nowrap}
+#f-fil .fc{box-shadow:var(--sh)}
+.fl.certo span:first-child{color:var(--accent);font-weight:700}
+#f-compras>.h{margin:22px 2px 8px}
+#f-compras .tr{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"desc val" "meta val" "who who";align-items:start;gap:2px 14px}
+#f-compras .tr .c-desc{grid-area:desc;grid-column:auto;grid-row:auto}
+#f-compras .tr .c-val{grid-area:val}
+#f-compras .tr .c-meta{grid-area:meta;display:flex}
+#f-compras .tr .c-who{grid-area:who;margin-top:8px;gap:8px}
+#f-compras .c-val small{display:block;font-weight:500;font-size:12.5px;color:var(--muted)}
+#f-compras .pc{height:40px;padding:0 14px;font-size:14.5px}
+.pc{border:1px solid var(--line);color:var(--muted)}
+.pc[aria-pressed=true]{border-color:var(--tc);background:var(--tb);color:var(--ti)}
+.f-card{align-items:center}
+.f-card span::first-letter{text-transform:none}
+.btn.wide#f-lote{margin:4px 0 8px}
+.passos{list-style:none;counter-reset:p;margin:2px 0 18px;padding:0;display:grid;gap:14px}
+.passos li{counter-increment:p;display:grid;grid-template-columns:32px 1fr;column-gap:12px}
+.passos li::before{content:counter(p);grid-row:1/3;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--accent-s);color:var(--accent);font-weight:700}
+.passos span{color:var(--muted);font-size:14px}
+.nome-f{display:flex;gap:10px;align-items:flex-end;width:100%}
+.nome-f label{flex:1;min-width:0;display:grid;gap:6px;font-size:14px}
+.add-pes{margin-top:8px}
+.deve{margin-top:12px}
+.deve .h{margin-bottom:2px}
+#ps-acts{border:0;padding:0;margin:14px 0 8px;gap:8px}
+#ps-acts[hidden],#ps-fone-l[hidden],#ps-pago[hidden]{display:none}
+#ps-pago[aria-pressed=true]{background:var(--accent-s);color:var(--accent);border-color:var(--accent-s)}
+#d-pes .inl{margin:16px 0 0}
+#d-pes .inl input{font-weight:500}
+#f-top .btn{flex:0 0 auto;padding:0 16px}
+.tirar{display:block;margin:16px auto 0}
+.entries .x.mut{color:var(--faint);font-weight:500}
