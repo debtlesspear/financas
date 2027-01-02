@@ -5,7 +5,7 @@ import {
   parcelProjection, recorrentes, fatTotal, forecast, matchRows, catDaFala, lerLinha,
 } from './engine.js';
 
-const VERSION = '3.9.0';
+const VERSION = '3.9.1';
 const KEY = 'financas.v1';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -977,7 +977,13 @@ $('#imp-ok').addEventListener('click', () => {
   for (const c of r.cards) if (!S.cfg.cartoes[c]) S.cfg.cartoes[c] = { nome: '', quem: S.cfg.eu ? [S.cfg.eu] : [], misto: true };
   const { pairs, sobra, sus } = imp.plan;
   for (const z of sus) if (z.on) z.pr.old = z.t;
-  const hist = [...S.tx].filter((t) => t.quemEd && t.quem?.length).reverse();
+  // Ninguém é marcado pelo costume da loja. Só a parcela seguinte de uma compra que você já dividiu segue igual, porque é a mesma compra.
+  const parcelaDe = (row) => {
+    const [n, de] = (row.parc || '').split('/').map(Number); if (!(n > 1)) return null;
+    const a = S.tx.filter((t) => t.quemEd && t.quem?.length && counts(t) && t.cartao === row.cartao && Math.abs(t.valor - row.valor) < 0.03 && mkey(t.desc) === mkey(row.desc)
+      && +t.parc?.split('/')[0] === n - 1 && +t.parc.split('/')[1] === de);
+    return a.length === 1 ? a[0] : null;
+  };
   let novos = 0, mantidos = 0;
   const usados = new Set(pairs.map((p) => p.old).filter(Boolean));
   const keep = S.tx.filter((t) => !(t.fat === k && t.cartao) && !usados.has(t));
@@ -991,9 +997,9 @@ $('#imp-ok').addEventListener('click', () => {
       mantidos++;
     } else {
       let cat = row.tipo === 'Pagamento' ? OUTROS : c.cat ? resolveCat(c.cat) : categorize(row.desc, row.parc, S.cfg.regras);
-      const same = hist.find((h) => mkey(h.desc) === mkey(row.desc) && h.cartao === row.cartao);
-      let quem = same ? [...same.quem] : [...(c.quem || [])];
-      let conf = !!c.misto && !same;
+      const ant = row.tipo === 'Compra' ? parcelaDe(row) : null;
+      let quem = ant ? [...ant.quem] : [...(c.quem || [])];
+      let conf = !!c.misto && !ant;
       const n = norm(row.desc);
       if (/JUROS|MULTA|ANUIDADE|ENCARGO|TARIFA/.test(n) && S.cfg.eu) { quem = [S.cfg.eu]; conf = false; }
       if (/^IOF/.test(n)) {
@@ -1001,6 +1007,7 @@ $('#imp-ok').addEventListener('click', () => {
         if (orig) { quem = [...orig.quem]; conf = orig.conf; cat = orig.cat; }
       }
       t = { id: newId(), origem: 'pdf', criado: Date.now(), ...row, fat: k, cat, nat: natOf(cat), quem, obs: '', conf };
+      if (ant) { t.quemEd = true; if (ant.div) { if (ant.valor === row.valor) t.div = { ...ant.div }; else t.conf = true; } }
       if (row.tipo === 'Pagamento') { t.off = true; t.conf = false; }
       novos++;
     }
