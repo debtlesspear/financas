@@ -5,7 +5,7 @@ import {
   parcelProjection, recorrentes, fatTotal, forecast, matchRows, catDaFala, lerLinha,
 } from './engine.js';
 
-const VERSION = '3.8.0';
+const VERSION = '3.9.0';
 const KEY = 'financas.v1';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -130,6 +130,41 @@ function chipsPessoas(sel, { full = true, lg = false, extra = [] } = {}) {
   return byPessoas([...pessoas(), ...extra]).map((p) => `<button type="button" class="pc t-${perTone(p)}${lg ? ' lg' : ''}" data-p="${esc(p)}" aria-pressed="${sel.includes(p)}" title="${esc(p)}">${esc(full ? p : (ab[p] || p.slice(0, 3)))}</button>`).join('')
     || '<span class="mut">Cadastre as pessoas em Mais › Ajustes.</span>';
 }
+
+/* ---------- janelas: sobem, descem e acompanham o dedo ---------- */
+function abre(id) { const d = $('#' + id); clearTimeout(d._sai); d.classList.remove('sai'); $('.sheet', d).style.cssText = ''; d.hidden = false; $('.sheet', d).scrollTop = 0; }
+function fecha(id) {
+  const d = $('#' + id); if (d.hidden || d.classList.contains('sai')) return;
+  if (d.contains(document.activeElement)) document.activeElement.blur();
+  const fim = () => { d.hidden = true; d.classList.remove('sai'); $('.sheet', d).style.cssText = ''; };
+  if (reduced) { fim(); return; }
+  d.classList.add('sai'); d._sai = setTimeout(fim, 240);
+}
+// Puxar para baixo, a partir do topo da janela, fecha.
+$$('.dlg').forEach((d) => {
+  const sh = $('.sheet', d); let g = null;
+  sh.addEventListener('touchstart', (e) => {
+    g = e.touches.length > 1 || sh.scrollTop > 0 || e.target.closest('.crop,input[type=range],select') ? null
+      : { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), on: false, dy: 0 };
+  }, { passive: true });
+  sh.addEventListener('touchmove', (e) => {
+    if (!g) return;
+    const dx = e.touches[0].clientX - g.x, dy = e.touches[0].clientY - g.y;
+    if (!g.on) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      if (dy <= Math.abs(dx)) { g = null; return; }
+      g.on = true; sh.classList.add('puxa');
+    }
+    e.preventDefault(); g.dy = Math.max(0, dy); sh.style.transform = `translateY(${g.dy}px)`;
+  }, { passive: false });
+  const solta = (e) => {
+    const a = g; g = null; if (!a?.on) return;
+    sh.classList.remove('puxa');
+    if (e.type === 'touchend' && (a.dy > 120 || (a.dy > 40 && a.dy / (Date.now() - a.t) > 0.6))) fecha(d.id);
+    else sh.style.transform = '';
+  };
+  sh.addEventListener('touchend', solta); sh.addEventListener('touchcancel', solta);
+});
 
 /* ---------- navegação ---------- */
 let tab = 'hoje', mPane = '';
@@ -271,7 +306,7 @@ $('#tabs').addEventListener('pointerup', (e) => soltaArrasto(e, true));
 $('#tabs').addEventListener('pointercancel', (e) => soltaArrasto(e, false));
 document.addEventListener('click', (e) => {
   const c = e.target.closest('[data-close]');
-  if (c) { c.closest('.dlg').hidden = true; return; }
+  if (c) { fecha(c.closest('.dlg').id); return; }
   const m = e.target.closest('[data-m]');
   if (m) { go('mais', m.dataset.m); return; }
   if (e.target.closest('[data-back]')) go('mais', '');
@@ -416,7 +451,7 @@ function entry(t) {
   const outros = (t.quem || []).filter((p) => p !== eu());
   const meta = rec ? 'Entrada' : [t.cat, t.cartao ? cardName(t.cartao) : 'Pix', t.parc, outros.length ? `dividido com ${outros.join(', ')}` : ''].filter(Boolean).join(' · ');
   const st = rec || !t.cartao ? '' : t.origem === 'pdf' ? '<span class="st ok" title="Conferido na fatura">✓ fatura</span>' : '<span class="st" title="Quando a fatura chegar, junta com a linha dela">espera a fatura</span>';
-  return `<li tabindex="0" data-id="${t.id}" class="${t.off ? 'off' : ''}">`
+  return `<li tabindex="0" data-id="${t.id}" class="${t.off ? 'off' : ''}${t.origem === 'pdf' ? ' fixa' : ''}">`
     + `<span class="d">${esc(nice(t.desc))}</span><span class="m">${esc(meta)}</span>`
     + `<span class="x ${rec || v < 0 ? 'pos' : ''}">${rec ? '+' : ''}${brl(v)}${st}</span></li>`;
 }
@@ -425,7 +460,41 @@ function openEntry(id) {
   if (!t) return;
   if (t.origem === 'pdf') openRow(t); else openAdd(t);
 }
-$('#h-list').addEventListener('click', (e) => { const li = e.target.closest('li[data-id]'); if (li) openEntry(li.dataset.id); });
+// Arrastar um gasto: para a esquerda apaga (com desfazer), para a direita edita. Linha da fatura só edita.
+{
+  const L = $('#h-list'), LIM = 88; let g = null;
+  L.addEventListener('touchstart', (e) => {
+    const li = e.target.closest('li[data-id]');
+    g = li && e.touches.length === 1 ? { li, x: e.touches[0].clientX, y: e.touches[0].clientY, on: false, dx: 0 } : null;
+  }, { passive: true });
+  L.addEventListener('touchmove', (e) => {
+    if (!g) return;
+    const dx = e.touches[0].clientX - g.x, dy = e.touches[0].clientY - g.y;
+    if (!g.on) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      if (Math.abs(dx) < Math.abs(dy) * 1.3) { g = null; return; }
+      g.on = true; g.li.classList.add('arrasta');
+    }
+    e.preventDefault();
+    g.dx = dx < 0 && g.li.classList.contains('fixa') ? Math.max(-24, dx / 4) : dx;
+    g.li.style.transform = `translateX(${g.dx}px)`;
+    g.li.classList.toggle('pronto', Math.abs(g.dx) >= LIM);
+  }, { passive: false });
+  const solta = (e) => {
+    const a = g; g = null; if (!a?.on) return;
+    L._arr = Date.now(); a.li.classList.remove('arrasta');
+    const ok = e.type === 'touchend' && Math.abs(a.dx) >= LIM, id = a.li.dataset.id;
+    if (ok && a.dx < 0) {
+      a.li.style.transform = 'translateX(-110%)';
+      setTimeout(() => { const t = S.tx.find((x) => x.id === id); if (t) apagaTx(t); }, reduced ? 0 : 180);
+      return;
+    }
+    a.li.style.transform = ''; a.li.classList.remove('pronto');
+    if (ok) openEntry(id);
+  };
+  L.addEventListener('touchend', solta); L.addEventListener('touchcancel', solta);
+}
+$('#h-list').addEventListener('click', (e) => { const li = e.target.closest('li[data-id]'); if (li && Date.now() - ($('#h-list')._arr || 0) > 400) openEntry(li.dataset.id); });
 $('#h-list').addEventListener('keydown', (e) => { const li = e.target.closest('li[data-id]'); if (li && e.key === 'Enter') openEntry(li.dataset.id); });
 
 /* ================= LANÇAR RÁPIDO ================= */
@@ -449,7 +518,7 @@ function openAdd(t) {
   $('#add-more').open = !!t && (n > 1 || A.data !== todayStr() || A.quem.join() !== defaultQuem(A.onde).join());
   $('#add-msg').textContent = '';
   renderAdd();
-  $('#d-add').hidden = false;
+  abre('d-add');
   // Foco no mesmo toque: o iPhone só abre o teclado assim.
   if (!t) $('#add-val').focus({ preventScroll: true });
 }
@@ -530,12 +599,14 @@ $('#add-desc').addEventListener('change', () => {
   renderAdd();
 });
 $('#add-del').addEventListener('click', () => {
-  const t = A.edit;
-  if (!t) return;
-  const i = S.tx.indexOf(t);
-  S.tx.splice(i, 1); save(); $('#d-add').hidden = true; render();
-  flash('Lançamento apagado.', 'ok', () => { S.tx.splice(i, 0, t); save(); render(); });
+  if (!A.edit) return;
+  fecha('d-add'); apagaTx(A.edit);
 });
+function apagaTx(t) {
+  const i = S.tx.indexOf(t); if (i < 0) return;
+  S.tx.splice(i, 1); save(); render();
+  flash(`${nice(t.desc)} apagado.`, 'ok', () => { S.tx.splice(i, 0, t); save(); render(); });
+}
 $('#add-f').addEventListener('submit', (e) => {
   e.preventDefault();
   const tipo = addTipo();
@@ -552,9 +623,9 @@ $('#add-f').addEventListener('submit', (e) => {
   if (A.edit) {
     Object.assign(A.edit, fields, { conf: false });
     delete A.edit.div;
-    save(); $('#d-add').hidden = true; flash('Lançamento atualizado.'); render(); return;
+    save(); fecha('d-add'); flash('Lançamento atualizado.'); render(); return;
   }
-  $('#d-add').hidden = true;
+  fecha('d-add');
   gravaNovo(fields, n);
 });
 function campos({ tipo, valor, n, desc, cat, cartao, quem, data, obs }) {
@@ -752,7 +823,7 @@ function openRow(t) {
   $('#rw-edit').hidden = t.origem !== 'manual';
   $('#rw-msg').textContent = '';
   renderRow();
-  $('#d-row').hidden = false;
+  abre('d-row');
 }
 function eqVals() { const o = splitOf({ valor: R.t.valor, quem: R.quem }); R.vals = {}; for (const p of R.quem) R.vals[p] = o[p]; }
 function renderRow() {
@@ -791,7 +862,7 @@ $('#rw-quem').addEventListener('click', (e) => {
 });
 $('#rw-f').addEventListener('change', (e) => { if (e.target.name === 'rw-modo') { R.modo = e.target.value; eqVals(); renderRow(); } });
 $('#rw-div').addEventListener('input', (e) => { const i = e.target.closest('[data-v]'); if (i) { const v = parseBRL(i.value); R.vals[i.dataset.v] = Number.isNaN(v) ? 0 : r2(v); updRow(); } });
-$('#rw-edit').addEventListener('click', () => { $('#d-row').hidden = true; openAdd(R.t); });
+$('#rw-edit').addEventListener('click', () => { fecha('d-row'); openAdd(R.t); });
 $('#rw-f').addEventListener('submit', (e) => {
   e.preventDefault();
   const t = R.t, off = $('#rw-off').checked;
@@ -805,7 +876,7 @@ $('#rw-f').addEventListener('submit', (e) => {
   const cat = $('#rw-cat').value;
   if (cat !== t.cat) learn(t.desc, cat);
   Object.assign(t, { quem: [...R.quem], cat, nat: natOf(cat), obs: $('#rw-obs').value.trim(), off, conf: false, quemEd: true, auto: false });
-  save(); $('#d-row').hidden = true; render();
+  save(); fecha('d-row'); render();
 });
 
 /* ---------- subir PDF ---------- */
@@ -814,7 +885,7 @@ function openImport() {
   imp = null;
   $('#imp-step1').hidden = false; $('#imp-step2').hidden = true; $('#imp-pw-f').hidden = true;
   $('#imp-ok').hidden = true; $('#imp-msg').textContent = ''; $('#imp-pw').value = '';
-  $('#d-imp').hidden = false;
+  abre('d-imp');
 }
 $('#imp-file').addEventListener('change', async (e) => {
   const f = e.target.files[0]; e.target.value = '';
@@ -945,7 +1016,7 @@ $('#imp-ok').addEventListener('click', () => {
   S.tx = [...keep, ...out];
   S.fat[k] = { venc: r.venc, total: r.total, fonte: 'pdf', hash: imp.hash, em: new Date().toISOString(), arquivo: imp.name };
   save();
-  $('#d-imp').hidden = true;
+  fecha('d-imp');
   imp = null;
   fk = k;
   const pend = out.filter((t) => t.fat === k && isPend(t)).length;
@@ -1324,7 +1395,7 @@ function abreInv(id) {
   $('#inv-nome').value = i?.nome || ''; $('#inv-tipo').value = i?.tipo || 'Renda fixa';
   const nf = (v) => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   $('#inv-apl').value = i ? nf(i.aplicado) : ''; $('#inv-atu').value = i ? nf(i.atual) : '';
-  $('#inv-del').hidden = !i; $('#d-inv').hidden = false;
+  $('#inv-del').hidden = !i; abre('d-inv');
 }
 $('#i-add').addEventListener('click', () => abreInv(null));
 $('#p-inv').addEventListener('click', (e) => { if (e.target.closest('[data-iadd]')) { abreInv(null); return; } const li = e.target.closest('[data-inv]'); if (li) abreInv(li.dataset.inv); });
@@ -1337,11 +1408,11 @@ $('#inv-f').addEventListener('submit', (e) => {
   const L = S.inv || (S.inv = []); let i = L.find((x) => x.id === invId);
   if (!i) { i = { id: newId(), em: todayStr() }; L.push(i); }
   Object.assign(i, { nome, tipo: $('#inv-tipo').value, aplicado: r2(apl), atual: r2(atu), atualizado: todayStr() });
-  save(); $('#d-inv').hidden = true; rInv();
+  save(); fecha('d-inv'); rInv();
 });
 $('#inv-del').addEventListener('click', () => {
   const L = S.inv, k = L.findIndex((x) => x.id === invId); if (k < 0) return;
-  const [x] = L.splice(k, 1); save(); $('#d-inv').hidden = true; rInv();
+  const [x] = L.splice(k, 1); save(); fecha('d-inv'); rInv();
   flash(`${x.nome} apagado.`, 'ok', () => { L.splice(k, 0, x); save(); rInv(); });
 });
 function rLook() {
@@ -1452,7 +1523,7 @@ function cropZoom(z) {
 function abreCrop(p, src) {
   CR.p = p; const im = $('#crop-img');
   im.onload = () => {
-    $('#d-crop').hidden = false;
+    abre('d-crop');
     requestAnimationFrame(() => {
       const V = cropV(); CR.w = im.naturalWidth; CR.h = im.naturalHeight; CR.s0 = V / Math.min(CR.w, CR.h); CR.z = 1;
       CR.x = (V - CR.w * CR.s0) / 2; CR.y = (V - CR.h * CR.s0) / 2; $('#crop-z').value = 1; cropClamp();
@@ -1477,7 +1548,7 @@ $('#crop-ok').addEventListener('click', () => {
   c.width = c.height = n;
   c.getContext('2d').drawImage($('#crop-img'), -CR.x / s, -CR.y / s, V / s, V / s, 0, 0, n, n);
   (S.cfg.fotos || (S.cfg.fotos = {}))[CR.p] = c.toDataURL('image/jpeg', 0.85);
-  save(); $('#d-crop').hidden = true; rAjustes(); flash(`Foto de ${CR.p} salva.`);
+  save(); fecha('d-crop'); rAjustes(); flash(`Foto de ${CR.p} salva.`);
 });
 // Foto: recorta no centro, 192 px, JPEG leve. Fica só no aparelho.
 function lerFoto(file) {
@@ -1561,9 +1632,9 @@ function escolheEmo(titulo, atual, cb) {
   $('#emo-t').textContent = titulo;
   $('#emo-g').innerHTML = EMOS.map((e) => `<button type="button" data-e="${e}" aria-pressed="${e === atual}">${e}</button>`).join('');
   $('#emo-in').value = '';
-  $('#d-emo').hidden = false;
+  abre('d-emo');
 }
-function poeEmo(e) { if (!e || !emoCb) return; $('#d-emo').hidden = true; emoCb(e); emoCb = null; }
+function poeEmo(e) { if (!e || !emoCb) return; fecha('d-emo'); emoCb(e); emoCb = null; }
 function abreEmo(i) {
   const c = S.cfg.cats[i];
   escolheEmo(c.n, c.ic, (e) => { c.ic = e; save(); setCats(S.cfg.cats, S.cfg.catAlias); rCats(); });
@@ -1661,7 +1732,7 @@ function openCard(fin) {
   cardQuem = [...(c.quem || [])];
   $('#cd-quem').innerHTML = chipsPessoas(cardQuem, { extra: cardQuem });
   $('#cd-del').hidden = !fin;
-  $('#d-card').hidden = false;
+  abre('d-card');
 }
 $('#cd-quem').addEventListener('click', (e) => {
   const b = e.target.closest('[data-p]');
@@ -1680,18 +1751,18 @@ $('#cd-f').addEventListener('submit', (e) => {
   let fv = (S.cfg.favCartoes || []).map((x) => (x === cardEdit ? fin : x));
   if ($('#cd-fav').checked) { if (!fv.includes(fin)) fv.push(fin); } else fv = fv.filter((x) => x !== fin);
   S.cfg.favCartoes = fv;
-  save(); $('#d-card').hidden = true; rAjustes();
+  save(); fecha('d-card'); rAjustes();
 });
 $('#cd-del').addEventListener('click', () => {
   if (!confirm('Remover este cartão dos ajustes? As compras dele continuam.')) return;
-  delete S.cfg.cartoes[cardEdit]; S.cfg.favCartoes = (S.cfg.favCartoes || []).filter((x) => x !== cardEdit); save(); $('#d-card').hidden = true; rAjustes();
+  delete S.cfg.cartoes[cardEdit]; S.cfg.favCartoes = (S.cfg.favCartoes || []).filter((x) => x !== cardEdit); save(); fecha('d-card'); rAjustes();
 });
 
 /* ---------- partida ---------- */
 let rz;
 addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (tab === 'mais' && mPane === 'prev') rPrev(); }, 200); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $$('.dlg').forEach((d) => { d.hidden = true; }); });
-$$('.dlg').forEach((d) => d.addEventListener('click', (e) => { if (e.target === d) d.hidden = true; }));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $$('.dlg:not([hidden])').forEach((d) => fecha(d.id)); });
+$$('.dlg').forEach((d) => d.addEventListener('click', (e) => { if (e.target === d) fecha(d.id); }));
 montaAbas();
 pintaCena();
 {
@@ -1710,4 +1781,3 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
   }).catch(() => {});
 }
-void reduced;
