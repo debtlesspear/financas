@@ -5,7 +5,7 @@ import {
   parcelProjection, recorrentes, fatTotal, forecast, matchRows, catDaFala, lerLinha,
 } from './engine.js';
 
-const VERSION = '3.7.0';
+const VERSION = '3.8.0';
 const KEY = 'financas.v1';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -202,9 +202,8 @@ const espaco = () => (DA_FATURA.includes(tab) ? 'fatura' : 'dia');
 const abasOn = () => { if (espaco() === 'fatura') return DA_FATURA; const a = (S.cfg.abas || ['hoje', 'mais']).filter((k) => ABAS[k] && !DA_FATURA.includes(k)); if (!a.includes('mais')) a.push('mais'); return a; };
 const svgIco = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICO[k]}</svg>`;
 function montaAbas() {
-  const a = abasOn(), half = Math.ceil(a.length / 2);
-  const b = (k) => `<button type="button" data-tk="${k}">${svgIco(k)}${ABAS[k]}</button>`;
-  $('#tabs').innerHTML = '<span class="lens" aria-hidden="true"><i></i></span>' + a.slice(0, half).map(b).join('') + (espaco() === 'fatura' ? '' : '<button type="button" class="plus" data-add aria-label="Lançar gasto"><span>+</span></button>') + a.slice(half).map(b).join('');
+  $('#tabs').innerHTML = '<span class="lens" aria-hidden="true"><i></i></span>'
+    + abasOn().map((k) => `<button type="button" data-tk="${k}">${svgIco(k)}${ABAS[k]}</button>`).join('');
   marcaAbas();
 }
 function marcaAbas() {
@@ -242,7 +241,7 @@ function abaNoPonto(x) {
   return best;
 }
 $('#tabs').addEventListener('pointerdown', (e) => {
-  if (e.button || e.target.closest('.plus')) return;
+  if (e.button) return;
   Object.assign(arrasto, { id: e.pointerId, x0: e.clientX, on: false, alvo: null });
 });
 $('#tabs').addEventListener('pointermove', (e) => {
@@ -271,7 +270,6 @@ function soltaArrasto(e, abre) {
 $('#tabs').addEventListener('pointerup', (e) => soltaArrasto(e, true));
 $('#tabs').addEventListener('pointercancel', (e) => soltaArrasto(e, false));
 document.addEventListener('click', (e) => {
-  if (e.target.closest('[data-add]')) { openAdd(null); return; }
   const c = e.target.closest('[data-close]');
   if (c) { c.closest('.dlg').hidden = true; return; }
   const m = e.target.closest('[data-m]');
@@ -360,7 +358,7 @@ function pintaCena() {
   if (pintaCena.id !== id) { $('#h-art').innerHTML = SCENES[id].svg('h'); $('#bg').innerHTML = SCENES[id].svg('b'); pintaCena.id = id; }
 }
 function rHoje() {
-  pintaCena();
+  pintaCena(); previaLinha();
   const cur = ym(todayStr());
   $('#h-mes').textContent = cap(ymLabel(hMes, true)).replace(` de ${cur.slice(0, 4)}`, '');
   $('#h-next').disabled = hMes >= cur;
@@ -435,7 +433,7 @@ const A = { edit: null, cat: '', catTouched: false, onde: '', quem: [], quemTouc
 const cardName = (f) => S.cfg.cartoes[f]?.nome || `final ${f}`;
 const addTipo = () => $('input[name=add-tipo]:checked').value;
 function openAdd(t) {
-  Object.assign(A, { edit: t || null, freqVal: null, catTouched: !!t, quemTouched: !!t });
+  Object.assign(A, { edit: t || null, catTouched: !!t, quemTouched: !!t });
   const n = t?.parc ? +t.parc.split('/')[1] || 1 : 1;
   $$('input[name=add-tipo]').forEach((r) => { r.checked = r.value === (t?.tipo === 'Receita' ? 'Receita' : 'Compra'); });
   $('#add-val').value = t ? String(r2(Math.abs(t.valor) * n)).replace('.', ',') : '';
@@ -450,14 +448,12 @@ function openAdd(t) {
   $('#add-del').hidden = !t;
   $('#add-more').open = !!t && (n > 1 || A.data !== todayStr() || A.quem.join() !== defaultQuem(A.onde).join());
   $('#add-msg').textContent = '';
-  A.freq = t ? [] : frequentes();
-  $('#add-freq').innerHTML = A.freq.map((x, i) => `<button type="button" class="oc" data-freq="${i}">${catIcon(x.cat)} ${esc(nice(x.desc))} <b>${brl(x.valor)}</b></button>`).join('');
   renderAdd();
   $('#d-add').hidden = false;
   // Foco no mesmo toque: o iPhone só abre o teclado assim.
   if (!t) $('#add-val').focus({ preventScroll: true });
 }
-// Gastos que se repetem (2 vezes ou mais em 90 dias): um toque preenche tudo com os dados do último.
+// Gastos que se repetem (2 vezes ou mais em 90 dias): um toque escreve na barra, e o resto vem do último.
 function frequentes() {
   const de = iso(new Date(Date.now() - 90 * 864e5)), m = new Map();
   for (const x of S.tx) {
@@ -467,19 +463,25 @@ function frequentes() {
     o.n++; if (x.data > o.x.data || (x.data === o.x.data && (x.criado || 0) >= (o.x.criado || 0))) o.x = x;
     m.set(k, o);
   }
-  return [...m.values()].filter((o) => o.n > 1).sort((a, b) => b.n - a.n || b.x.data.localeCompare(a.x.data)).slice(0, 6).map((o) => o.x);
+  return [...m.values()].filter((o) => o.n > 1).sort((a, b) => b.n - a.n || b.x.data.localeCompare(a.x.data)).map((o) => o.x)
+    // Só os que, escritos na barra, voltam iguais.
+    .filter((x) => { const o = lerLinha(textoDe(x), ctxLinha()); return o.valor === x.valor && norm(o.desc) === norm(x.desc) && !o.receita && !o.quem && o.cartao == null && o.n === 1 && o.data === todayStr(); })
+    .slice(0, 6);
+}
+function chipsOnde(sel, pix) {
+  const favs = (S.cfg.favCartoes || []).filter((f) => S.cfg.cartoes[f]);
+  const vis = favs.length ? favs : cardsSorted().map(([f]) => f);
+  if (sel && !vis.includes(sel) && S.cfg.cartoes[sel]) vis.push(sel);
+  return [...vis.map((f) => [f, cardName(f)]), ['', pix]]
+    .map(([v, l]) => `<button type="button" class="oc" data-onde="${esc(v)}" aria-pressed="${sel === v}">${esc(l)}</button>`).join('');
 }
 function renderAdd() {
   const rec = addTipo() === 'Receita';
-  $('#add-cats').hidden = rec; $('#add-onde').hidden = rec; $('#add-freq').hidden = rec || !A.freq.length;
+  $('#add-cats').hidden = rec; $('#add-onde').hidden = rec;
   $('#add-quem').closest('.who').hidden = rec; $('#add-parc').closest('label').hidden = rec;
   $('#add-cats').innerHTML = CAT_NAMES.map((c) => `<button type="button" class="cat" data-cat="${esc(c)}" aria-pressed="${A.cat === c}"><span class="e">${catIcon(c)}</span><span class="n">${esc(c)}</span></button>`).join('');
   // Só os cartões que você usa no dia a dia (marcados em Mais › Cartões). Os outros aparecem só na fatura.
-  const favs = (S.cfg.favCartoes || []).filter((f) => S.cfg.cartoes[f]);
-  const vis = favs.length ? favs : cardsSorted().map(([f]) => f);
-  if (A.onde && !vis.includes(A.onde) && S.cfg.cartoes[A.onde]) vis.push(A.onde);
-  $('#add-onde').innerHTML = [...vis.map((f) => [f, cardName(f)]), ['', 'Pix ou débito']]
-    .map(([v, l]) => `<button type="button" class="oc" data-onde="${esc(v)}" aria-pressed="${A.onde === v}">${esc(l)}</button>`).join('');
+  $('#add-onde').innerHTML = chipsOnde(A.onde, 'Pix ou débito');
   const ontem = iso(new Date(Date.now() - 864e5));
   $('#add-dia').innerHTML = `<button type="button" class="oc" data-dia="${todayStr()}" aria-pressed="${A.data === todayStr()}">Hoje</button>`
     + `<button type="button" class="oc" data-dia="${ontem}" aria-pressed="${A.data === ontem}">Ontem</button>`
@@ -501,17 +503,6 @@ function updAdd() {
   $('#add-more-s').textContent = `${dayLabel(A.data).replace(/,.*/, '')} · ${n > 1 ? n + 'x' : 'à vista'} · ${quemTxt}`;
 }
 $('#add-f').addEventListener('click', (e) => {
-  const f = e.target.closest('[data-freq]');
-  if (f) {
-    const x = A.freq[+f.dataset.freq], v = $('#add-val');
-    // Valor digitado à mão fica; o que veio de outro atalho troca.
-    if (!v.value || v.value === A.freqVal) v.value = A.freqVal = String(x.valor).replace('.', ',');
-    $('#add-desc').value = x.desc; A.cat = resolveCat(x.cat); A.catTouched = false;
-    A.onde = x.cartao || ''; A.quem = x.quem?.length ? [...x.quem] : defaultQuem(A.onde); A.quemTouched = true;
-    $('#add-parc').value = '1';
-    $$('#add-freq [data-freq]').forEach((b) => b.setAttribute('aria-pressed', b === f));
-    $('#add-msg').textContent = ''; document.activeElement?.blur(); renderAdd(); return;
-  }
   const c = e.target.closest('[data-cat]');
   if (c) {
     A.cat = A.cat === c.dataset.cat ? '' : c.dataset.cat; A.catTouched = true;
@@ -584,28 +575,43 @@ function gravaNovo(fields, n) {
 }
 
 /* ---------- lançar numa linha: "mercado 45" ---------- */
+const ctxLinha = () => ({ cartoes: S.cfg.cartoes, pessoas: pessoas(), eu: S.cfg.eu, hoje: todayStr() });
+const textoDe = (x) => `${nice(x.desc)} ${String(x.valor).replace('.', ',')}`;
+const ultCartao = () => { const u = localStorage.getItem('fin.lastCard') ?? (S.cfg.favCartoes || [])[0] ?? ''; return u && S.cfg.cartoes[u] ? u : ''; };
+let lzOnde = null; // cartão tocado na barra: vale mais que o escrito, o do último igual e o de sempre
 // Completa o que faltou com o último lançamento igual e, sem ele, com o cartão de sempre.
 function daLinha() {
   const txt = $('#lz').value;
   if (!txt.trim()) return null;
-  const o = lerLinha(txt, { cartoes: S.cfg.cartoes, pessoas: pessoas(), eu: S.cfg.eu, hoje: todayStr() });
+  const o = lerLinha(txt, ctxLinha());
   if (o.receita) return { ...o, tipo: 'Receita', cat: 'Receita', n: 1, desc: o.desc || 'Entrada', cartao: '', quem: [] };
   const prev = o.desc && [...S.tx].reverse().find((x) => norm(x.desc) === norm(o.desc) && x.origem === 'manual' && x.tipo !== 'Receita');
-  const ult = localStorage.getItem('fin.lastCard') ?? (S.cfg.favCartoes || [])[0] ?? '';
-  const cartao = o.cartao ?? (prev ? prev.cartao || '' : ult && S.cfg.cartoes[ult] ? ult : '');
-  const cat = prev ? resolveCat(prev.cat) : o.desc ? catDaFala(o.desc, S.cfg.regras) : OUTROS;
+  const cartao = lzOnde ?? o.cartao ?? (prev ? prev.cartao || '' : ultCartao());
+  let cat = prev ? resolveCat(prev.cat) : o.desc ? catDaFala(o.desc, S.cfg.regras) : OUTROS;
+  if (!prev && cat === OUTROS && S.cfg.cartoes[cartao]?.cat) cat = resolveCat(S.cfg.cartoes[cartao].cat);
   const quem = o.quem || (prev && prev.quem?.length && (prev.cartao || '') === cartao ? [...prev.quem] : defaultQuem(cartao));
   return { ...o, tipo: 'Compra', cat, cartao, quem, desc: o.desc || 'Gasto' };
 }
 function previaLinha() {
   const o = daLinha(), el = $('#lz-pre');
+  const poe = (id, h) => { const x = $(id); if (x._h !== h) { x.innerHTML = h; x._h = h; } };
+  poe('#lz-onde', chipsOnde(o ? (o.tipo === 'Receita' ? null : o.cartao) : lzOnde ?? ultCartao(), 'Pix'));
+  const fr = $('#lz-freq');
+  if (o || !fr._on) fr.hidden = true;
+  else { A.freq = frequentes(); poe('#lz-freq', A.freq.map((x, i) => `<button type="button" class="oc" data-freq="${i}">${catIcon(x.cat)} ${esc(nice(x.desc))} <b>${brl(x.valor)}</b></button>`).join('')); fr.hidden = !A.freq.length; }
   el.hidden = !o; if (!o) return;
   const quem = o.quem.filter((p) => p !== eu());
   el.textContent = [`${catIcon(o.cat)} ${o.cat === 'Receita' ? 'Entrada' : o.cat}`, o.valor ? brl(o.valor) + (o.n > 1 ? ` em ${o.n}x` : '') : 'falta o valor',
-    o.tipo === 'Receita' ? '' : o.cartao ? cardName(o.cartao) : 'Pix', o.data === todayStr() ? '' : dayLabel(o.data).replace(/,.*/, '') === 'Ontem' ? 'Ontem' : dmLabel(o.data),
+    o.data === todayStr() ? '' : dayLabel(o.data).replace(/,.*/, '') === 'Ontem' ? 'Ontem' : dmLabel(o.data),
     quem.length ? `${o.quem.includes(eu()) ? 'com' : 'de'} ${quem.join(', ')}` : ''].filter(Boolean).join(' · ');
 }
 $('#lz').addEventListener('input', previaLinha);
+$('#lz').addEventListener('focus', () => { $('#lz-freq')._on = true; previaLinha(); });
+// Tocar nos atalhos não fecha o teclado.
+$('#lanca').addEventListener('mousedown', (e) => { if (e.target.closest('.oc')) e.preventDefault(); });
+$('#lz-onde').addEventListener('click', (e) => { const b = e.target.closest('[data-onde]'); if (b) { lzOnde = b.dataset.onde; previaLinha(); } });
+$('#lz-freq').addEventListener('click', (e) => { const b = e.target.closest('[data-freq]'); if (b) { lzOnde = null; $('#lz').value = textoDe(A.freq[+b.dataset.freq]); previaLinha(); } });
+function limpaLinha() { $('#lz').value = ''; lzOnde = null; $('#lz-freq')._on = false; previaLinha(); }
 // Tocar na prévia abre o lançamento completo, já preenchido, para ajustar.
 $('#lz-pre').addEventListener('click', () => {
   const o = daLinha(); if (!o) return;
@@ -616,16 +622,15 @@ $('#lz-pre').addEventListener('click', () => {
   $('#add-parc').value = String(o.n);
   Object.assign(A, { cat: o.tipo === 'Receita' || o.cat === OUTROS ? '' : o.cat, onde: o.cartao, quem: o.quem, quemTouched: true, data: o.data });
   if (o.n > 1 || o.data !== todayStr() || o.quem.length > 1) $('#add-more').open = true;
-  $('#lz').value = ''; previaLinha(); renderAdd();
+  limpaLinha(); renderAdd();
 });
 $('#lz-f').addEventListener('submit', (e) => {
   e.preventDefault();
   const o = daLinha();
   if (!o) { $('#lz').focus(); return; }
   if (!o.valor || (o.tipo !== 'Receita' && !o.quem.length && S.cfg.eu)) { $('#lz').focus(); return; }
-  $('#lz').value = ''; previaLinha(); $('#lz').blur();
-  hMes = ym(o.data); hCat = '';
-  gravaNovo(campos(o), o.n);
+  $('#lz').blur(); hMes = ym(o.data); hCat = '';
+  gravaNovo(campos(o), o.n); limpaLinha();
 });
 function learn(desc, cat) {
   const termo = mkey(desc);
@@ -1693,7 +1698,7 @@ pintaCena();
   const [t, sub] = location.hash.slice(1).split('/');
   go(['hoje', 'fatura', 'rateio', 'mais'].includes(t) ? t : 'hoje', t === 'mais' ? sub || '' : '');
 }
-if (new URLSearchParams(location.search).has('novo')) { history.replaceState(null, '', location.pathname + location.hash); openAdd(null); }
+if (new URLSearchParams(location.search).has('novo')) { history.replaceState(null, '', location.pathname + location.hash); go('hoje'); $('#lz').focus(); }
 // Atualização automática: ao abrir ou voltar ao app, procura versão nova e recarrega sozinho.
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   const tinha = !!navigator.serviceWorker.controller;
