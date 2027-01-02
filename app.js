@@ -5,7 +5,7 @@ import {
   parcelProjection, recorrentes, fatTotal, forecast, matchRows, catDaFala, lerLinha,
 } from './engine.js';
 
-const VERSION = '3.9.1';
+const VERSION = '3.10.0';
 const KEY = 'financas.v1';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -83,9 +83,9 @@ const perTone = (p) => {
   if (!tom[p]) { const i = pessoas().indexOf(p); if (i < 0) return 'sand'; tom[p] = PAL[i % PAL.length]; }
   return tom[p];
 };
-// Bolinha da pessoa: foto (se tiver) dentro da moldura escolhida, senão as iniciais.
+// Bolinha da pessoa: foto (se tiver) ou, sem ela, as iniciais.
 function avHtml(p, ab, tag = 'span', attrs = '') {
-  const foto = (S.cfg.fotos || {})[p], fr = 'fr-' + (S.cfg.moldura || 'circulo');
+  const foto = (S.cfg.fotos || {})[p], fr = 'fr-circulo';
   const inner = foto ? `<img src="${esc(foto)}" alt="">` : esc((ab || abbrs())[p] || p.slice(0, 2));
   return `<${tag} class="av ${fr}${foto ? ' ph' : ''} t-${perTone(p)}" ${attrs}>${inner}</${tag}>`;
 }
@@ -198,12 +198,11 @@ function aplicaTema() {
   $$('meta[name=theme-color]').forEach((m) => { m.content = t === 'auto' ? (m.media.includes('dark') ? '#191D1A' : '#F8F5EF') : (t === 'claro' ? '#F8F5EF' : '#191D1A'); });
 }
 // Posição da tela na barra: define de que lado a próxima entra.
-function posAba() { const a = abasOn(), k = tab === 'mais' && mPane && a.includes(mPane) ? mPane : tab; const i = a.indexOf(k); return i < 0 ? a.indexOf('mais') : i; }
+function posAba() { return abasOn().indexOf(tab); }
 function go(t, sub = '') {
   const antes = posAba(), esp = espaco();
   tab = t;
-  if (t === 'mais') mPane = sub || '';
-  if (t !== 'mais' || mPane) mEdit = false;
+  if (t === 'mais') mPane = MAIS[sub] ? sub : '';
   const depois = posAba(), mudou = espaco() !== esp;
   if (mudou) montaAbas(); else marcaAbas();
   $('#esp').hidden = t === 'mais' && !!mPane;
@@ -229,12 +228,11 @@ const ICO = {
   aj: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
   inv: '<path d="M12 21v-8"/><path d="M12 13c-4.2 0-6.5-2.6-6.5-6.5 4.2 0 6.5 2.6 6.5 6.5zM12 11c0-3.8 2.2-6.5 6.5-6.5 0 3.8-2.2 6.5-6.5 6.5z"/><path d="M7 21h10"/>',
 };
-const ABAS = { hoje: 'Meu mês', fatura: 'Fatura', rateio: 'Dividir', mais: 'Mais', orc: 'Orçamento', prev: 'Previsão', parc: 'Parcelas', ass: 'Assinaturas', cart: 'Cartões', cat: 'Categorias', inv: 'Investir', look: 'Visual', aj: 'Ajustes' };
-const PRINC = ['hoje', 'fatura', 'rateio', 'mais'];
+const ABAS = { hoje: 'Meu mês', fatura: 'Fatura', rateio: 'Dividir', mais: 'Mais' };
 // Dois espaços: o dia a dia (só seu) e a fatura. Cada um tem a sua barra.
 const DA_FATURA = ['fatura', 'rateio'], ESP_INI = { dia: 'hoje', fatura: 'fatura' };
 const espaco = () => (DA_FATURA.includes(tab) ? 'fatura' : 'dia');
-const abasOn = () => { if (espaco() === 'fatura') return DA_FATURA; const a = (S.cfg.abas || ['hoje', 'mais']).filter((k) => ABAS[k] && !DA_FATURA.includes(k)); if (!a.includes('mais')) a.push('mais'); return a; };
+const abasOn = () => (espaco() === 'fatura' ? DA_FATURA : ['hoje', 'mais']);
 const svgIco = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICO[k]}</svg>`;
 function montaAbas() {
   $('#tabs').innerHTML = '<span class="lens" aria-hidden="true"><i></i></span>'
@@ -262,7 +260,7 @@ function moveLente() {
 }
 addEventListener('resize', () => { const l = $('#tabs .lens'); if (l) { l.style.width = ''; moveLente(); } });
 $('#esp').addEventListener('click', (e) => { const b = e.target.closest('[data-esp]'); if (b && b.dataset.esp !== tab) go(b.dataset.esp); });
-function abreAba(k) { if (PRINC.includes(k)) go(k, k === 'mais' ? '' : undefined); else go('mais', k); }
+function abreAba(k) { go(k); }
 $('#tabs').addEventListener('click', (e) => {
   if (arrasto.ignora) { arrasto.ignora = false; e.preventDefault(); e.stopPropagation(); return; }
   const b = e.target.closest('[data-tk]'); if (!b) return;
@@ -340,11 +338,13 @@ $('#h-scene').addEventListener('click', (e) => {
   abreVista();
 });
 function abreVista() {
-  const id = SCENES[S.cfg.cena] ? S.cfg.cena : 'lago', v = $('#vista');
-  v.classList.toggle('sc-night', SCENES[id].mood === 'night');
-  v.innerHTML = `<div class="vista-bg">${SCENES[id].svg('vb')}</div><div class="vista-art">${SCENES[id].svg('v')}</div>`;
-  v.querySelector('.vista-bg svg').setAttribute('preserveAspectRatio', 'xMidYMid slice');
-  v.querySelector('.vista-art svg').setAttribute('preserveAspectRatio', 'xMidYMid meet');
+  const id = SCENES[S.cfg.cena] ? S.cfg.cena : 'lago', v = $('#vista'), arte = arteHtml();
+  v.classList.toggle('sc-night', !arte && SCENES[id].mood === 'night');
+  v.innerHTML = `<div class="vista-bg">${arte || SCENES[id].svg('vb')}</div><div class="vista-art${arte ? ' propria' : ''}">${arte || SCENES[id].svg('v')}</div>`;
+  if (!arte) {
+    v.querySelector('.vista-bg svg').setAttribute('preserveAspectRatio', 'xMidYMid slice');
+    v.querySelector('.vista-art svg').setAttribute('preserveAspectRatio', 'xMidYMid meet');
+  }
   v.hidden = false; requestAnimationFrame(() => v.classList.add('on'));
 }
 function fechaVista() { const v = $('#vista'); v.classList.remove('on'); setTimeout(() => { v.hidden = true; v.innerHTML = ''; }, 320); }
@@ -386,11 +386,13 @@ $('#h-alert').addEventListener('click', (e) => {
   if (b.dataset.bk === 'agora') { fazerBackup(); return; }
   S.cfg.backupAdiado = iso(new Date(Date.now() + 7 * 864e5)); save(); rHoje(); flash('Combinado: lembro de novo em 7 dias.');
 });
+const arteHtml = () => (/^data:image\//.test(S.cfg.arte || '') ? `<img class="arte-img" src="${esc(S.cfg.arte)}" alt="">` : '');
 function pintaCena() {
-  const id = SCENES[S.cfg.cena] ? S.cfg.cena : 'lago';
-  $('#h-scene').classList.toggle('sc-night', SCENES[id].mood === 'night');
-  $('#bg').classList.toggle('sc-night', SCENES[id].mood === 'night');
-  if (pintaCena.id !== id) { $('#h-art').innerHTML = SCENES[id].svg('h'); $('#bg').innerHTML = SCENES[id].svg('b'); pintaCena.id = id; }
+  const arte = arteHtml(), id = SCENES[S.cfg.cena] ? S.cfg.cena : 'lago', noite = !arte && SCENES[id].mood === 'night';
+  $('#h-scene').classList.toggle('sc-night', noite); $('#bg').classList.toggle('sc-night', noite);
+  $('#h-art').classList.toggle('propria', !!arte); $('#bg').classList.toggle('propria', !!arte);
+  const chave = arte || id;
+  if (pintaCena.id !== chave) { $('#h-art').innerHTML = arte || SCENES[id].svg('h'); $('#bg').innerHTML = arte || SCENES[id].svg('b'); pintaCena.id = chave; }
 }
 function rHoje() {
   pintaCena(); previaLinha();
@@ -1152,42 +1154,33 @@ async function resumoImg(p, o, k) {
 /* ================= MAIS ================= */
 const MAIS = {
   orc: ['🎯', 'Orçamento', 'butter'], prev: ['📈', 'Previsão', 'sky'], parc: ['📦', 'Parcelas', 'lav'], ass: ['📺', 'Assinaturas', 'rose'],
-  inv: ['🌱', 'Investimentos', 'mint'], cart: ['💳', 'Cartões', 'sky'], cat: ['🏷️', 'Categorias', 'peach'], look: ['🌿', 'Personalizar', 'sage'], aj: ['🎛️', 'Ajustes', 'sand'],
+  inv: ['🌱', 'Investimentos', 'mint'], cart: ['💳', 'Cartões', 'sky'], cat: ['🏷️', 'Categorias', 'peach'], aj: ['🎛️', 'Ajustes', 'sand'],
 };
-const FIXOS = ['look', 'aj'];
-let mEdit = false;
-function maisOrdem() {
-  const o = (S.cfg.maisOrdem || []).filter((k) => MAIS[k]);
-  return [...o, ...Object.keys(MAIS).filter((k) => !o.includes(k))];
-}
+// Ferramenta que você usa aparece; a que está vazia fica em "Outras ferramentas". Nada é apagado.
+const EM_USO = {
+  orc: () => Object.values(S.cfg.orc || {}).some((v) => v > 0),
+  prev: () => S.cfg.saldo != null || !!(S.cfg.rec || []).length,
+  parc: () => parcelSeries(S.tx).some((x) => x.resta > 0),
+  ass: () => false,
+  inv: () => !!(S.inv || []).length,
+};
 function rMenu() {
+  const o = (S.cfg.maisOrdem || []).filter((k) => MAIS[k]), ordem = [...o, ...Object.keys(MAIS).filter((k) => !o.includes(k))];
   const oc = S.cfg.maisOcultas || [], ic = S.cfg.maisIcones || {};
-  const lista = maisOrdem().filter((k) => mEdit || !oc.includes(k));
-  $('#m-edit').textContent = mEdit ? 'OK' : 'Editar';
-  $('#m-edit').setAttribute('aria-pressed', mEdit);
-  $('#m-list').classList.toggle('editing', mEdit);
-  $('#m-list').innerHTML = lista.map((k, i) => {
-    const [e, n, t] = MAIS[k], off = oc.includes(k);
-    return `<button type="button" data-mk="${k}" class="${off ? 'off' : ''}"><span class="mi t-${t}" ${mEdit ? 'data-mic' : ''}>${esc(ic[k] || e)}</span><span><b>${n}</b></span>`
-      + (mEdit ? `<span class="mctl">${FIXOS.includes(k) ? '' : `<span class="mbtn" data-mhide role="button" aria-label="${off ? 'Mostrar' : 'Esconder'} ${n}">${off ? '◌' : '●'}</span>`}<span class="mbtn" data-mup role="button" aria-label="Subir ${n}" ${i ? '' : 'aria-disabled="true"'}>↑</span></span>` : '<span class="chev">›</span>')
-      + '</button>';
-  }).join('');
+  const aqui = (k) => !EM_USO[k] || (!oc.includes(k) && EM_USO[k]());
+  const item = (k) => { const [e, n, t] = MAIS[k]; return `<button type="button" data-mk="${k}"><span class="mi t-${t}">${esc(ic[k] || e)}</span><span><b>${n}</b></span><span class="chev">›</span></button>`; };
+  const fora = ordem.filter((k) => !aqui(k));
+  $('#m-list').innerHTML = ordem.filter(aqui).map(item).join('');
+  $('#m-list2').innerHTML = fora.map(item).join('');
+  $('#m-outras').hidden = !fora.length;
 }
-$('#m-edit').addEventListener('click', () => { mEdit = !mEdit; rMenu(); });
-$('#m-list').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-mk]'); if (!b) return;
-  const k = b.dataset.mk;
-  if (!mEdit) { go('mais', k); return; }
-  if (e.target.closest('[data-mup]')) { const o = maisOrdem(), i = o.indexOf(k); if (i > 0) { [o[i - 1], o[i]] = [o[i], o[i - 1]]; S.cfg.maisOrdem = o; save(); rMenu(); } return; }
-  if (e.target.closest('[data-mhide]')) { const oc = new Set(S.cfg.maisOcultas || []); oc.has(k) ? oc.delete(k) : oc.add(k); S.cfg.maisOcultas = [...oc]; save(); rMenu(); return; }
-  if (e.target.closest('[data-mic]')) { const ic = S.cfg.maisIcones || (S.cfg.maisIcones = {}); escolheEmo(MAIS[k][1], ic[k] || MAIS[k][0], (em) => { ic[k] = em; save(); rMenu(); }); }
-});
+$('#m-menu').addEventListener('click', (e) => { const b = e.target.closest('[data-mk]'); if (b) go('mais', b.dataset.mk); });
 function rMais() {
   $('#m-menu').hidden = !!mPane;
   if (!mPane) rMenu();
-  for (const p of ['orc', 'prev', 'parc', 'ass', 'inv', 'cart', 'cat', 'look', 'aj']) $('#p-' + p).hidden = mPane !== p;
+  for (const p of ['orc', 'prev', 'parc', 'ass', 'inv', 'cart', 'cat', 'aj']) $('#p-' + p).hidden = mPane !== p;
   $('#a-ver').textContent = `Finanças ${VERSION} · dados só neste aparelho`;
-  if (mPane) ({ orc: rOrc, prev: rPrev, parc: rParc, ass: rAss, cart: rAjustes, cat: rCats, inv: rInv, look: rLook, aj: rAjustes })[mPane]?.();
+  if (mPane) ({ orc: rOrc, prev: rPrev, parc: rParc, ass: rAss, cart: rAjustes, cat: rCats, inv: rInv, aj: rAjustes })[mPane]?.();
 }
 function barRows(el, rows) {
   const m = Math.max(1, ...rows.map((r) => Math.abs(r.v)));
@@ -1433,35 +1426,77 @@ function rLook() {
     $('#l-cenas').innerHTML = Object.entries(SCENES).map(([k, c]) => `<button type="button" class="cena" data-cena="${k}" aria-pressed="${k === cena}"><div class="scene${c.mood === 'night' ? ' sc-night' : ''}"><div class="scene-art">${c.svg('m' + k)}</div></div><b>${c.nome}</b></button>`).join('');
     rLook.cena = cena;
   }
-  const a = abasOn(), todas = [...a, ...Object.keys(ABAS).filter((k) => !a.includes(k) && !DA_FATURA.includes(k))];
-  $('#l-abas').innerHTML = todas.map((k) => {
-    const on = a.includes(k), i = a.indexOf(k);
-    return `<li class="${on ? '' : 'off'}">${svgIco(k)}<span>${k === 'look' ? 'Visual (Personalizar)' : ABAS[k]}</span>`
-      + (on ? `<button type="button" class="ico sm" data-aup="${k}" aria-label="Subir ${ABAS[k]}" ${i ? '' : 'disabled'}>↑</button>` : '<span></span>')
-      + `<input type="checkbox" class="tg" data-aba="${k}" ${on ? 'checked' : ''} ${k === 'mais' ? 'disabled' : ''} aria-label="${ABAS[k]} na barra"></li>`;
-  }).join('');
-  const m = $(`#l-mold input[value="${S.cfg.moldura || 'circulo'}"]`); if (m) m.checked = true;
-  const ps = pessoas().slice(0, 4);
-  $('#l-mold-prev').innerHTML = ps.map((p) => avHtml(p)).join('');
+  $('#l-semarte').hidden = !S.cfg.arte; $('#l-msg').textContent = ''; $('#l-cod').hidden = true; $('#l-cod').value = '';
+  $('#l-txt').value = S.cfg.arteTxt || '';
 }
 $('#l-cenas').addEventListener('click', (e) => {
   const b = e.target.closest('[data-cena]'); if (!b) return;
-  S.cfg.cena = b.dataset.cena; save();
+  S.cfg.cena = b.dataset.cena; delete S.cfg.arte; save(); pintaCena(); $('#l-semarte').hidden = true;
   $$('#l-cenas [data-cena]').forEach((x) => x.setAttribute('aria-pressed', x === b));
   rLook.cena = S.cfg.cena;
 });
-$('#l-abas').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-aup]'); if (!b) return;
-  const a = abasOn(), i = a.indexOf(b.dataset.aup); if (i > 0) { [a[i - 1], a[i]] = [a[i], a[i - 1]]; S.cfg.abas = a; save(); montaAbas(); rLook(); }
+$('#h-look').addEventListener('click', () => { rLook(); $('#l-prontas').open = false; abre('d-look'); });
+// Guarda a arte; se não couber no aparelho, fica a anterior.
+function poeArte(src) {
+  const antes = S.cfg.arte; S.cfg.arte = src;
+  try { save(); } catch { if (antes) S.cfg.arte = antes; else delete S.cfg.arte; $('#l-msg').textContent = 'Não coube no aparelho. Tente uma imagem menor.'; return; }
+  pintaCena(); rLook();
+}
+// A arte nasce no Claude do próprio usuário: só a descrição sai do app.
+const pedidoArte = (txt) => `Desenhe esta cena como ilustração em SVG, para o fundo do meu app no celular: ${txt}
+
+Regras: responda só com um bloco de código contendo um único <svg>, sem explicação. Use viewBox="0 0 400 410" e preencha a área toda. Estilo etéreo, formas suaves, cores pastel, com profundidade. Deixe os 45% de cima calmos e ${document.documentElement.dataset.theme === 'dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches) ? 'escuros, porque há texto claro' : 'claros, porque há texto escuro'} por cima.${S.cfg.movimento === false ? ' Sem animação.' : ' Anime de leve um ou dois detalhes com <style> dentro do SVG.'} Sem texto, sem script, sem imagem ou fonte externa, com no máximo 40 KB.`;
+$('#l-txt').addEventListener('change', () => { S.cfg.arteTxt = $('#l-txt').value.trim(); save(); });
+$('#l-criar').addEventListener('click', () => {
+  const txt = $('#l-txt').value.trim();
+  if (!txt) { $('#l-msg').textContent = 'Descreva a arte primeiro.'; $('#l-txt').focus(); return; }
+  S.cfg.arteTxt = txt; save();
+  const p = pedidoArte(txt);
+  navigator.clipboard?.writeText(p).catch(() => {});
+  $('#l-msg').textContent = 'Se o pedido não aparecer no Claude, é só colar: ele já está copiado.';
+  window.open('https://claude.ai/new?q=' + encodeURIComponent(p), '_blank', 'noopener');
 });
-$('#l-abas').addEventListener('change', (e) => {
-  const c = e.target.closest('[data-aba]'); if (!c) return;
-  let a = abasOn(); const k = c.dataset.aba;
-  if (c.checked) { if (a.length >= 5) { c.checked = false; flash('Cabem até 5 abas. Desligue uma antes.', 'bad'); return; } a.push(k); }
-  else a = a.filter((x) => x !== k);
-  S.cfg.abas = a; save(); montaAbas(); rLook();
+// Aceita só um <svg> válido e mostra como imagem: assim nada dentro dele roda no app.
+function lerArte(txt) {
+  const m = String(txt || '').match(/<svg[\s\S]*<\/svg>/i);
+  if (!m) return { erro: 'Não achei a arte no que você copiou. No Claude, copie o bloco de código inteiro.' };
+  if (m[0].length > 400000) return { erro: 'A arte ficou grande demais. Peça ao Claude uma versão mais simples.' };
+  let t = m[0];
+  if (!/^<svg[^>]*\sxmlns=/i.test(t)) t = t.replace(/^<svg/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+  const d = new DOMParser().parseFromString(t, 'image/svg+xml'), sv = d.documentElement;
+  if (d.querySelector('parsererror') || sv.nodeName.toLowerCase() !== 'svg') return { erro: 'O código da arte veio incompleto. Copie de novo o bloco inteiro.' };
+  const vb = (sv.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
+  if (vb.length === 4 && vb[2] > 0 && vb[3] > 0) { sv.setAttribute('width', vb[2]); sv.setAttribute('height', vb[3]); }
+  sv.querySelectorAll('script,foreignObject').forEach((x) => x.remove());
+  return { src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(sv)) };
+}
+async function colaArte(txt) {
+  const r = lerArte(txt); if (r.erro) { $('#l-msg').textContent = r.erro; return false; }
+  const im = new Image(); im.src = r.src;
+  try { await im.decode(); } catch { $('#l-msg').textContent = 'Não consegui abrir esta arte. Peça ao Claude para refazer.'; return false; }
+  poeArte(r.src); return true;
+}
+$('#l-colar').addEventListener('click', async () => {
+  let t = '';
+  try { t = await navigator.clipboard.readText(); } catch { /* sem permissão: cola à mão */ }
+  if (await colaArte(t)) return;
+  if (!t) $('#l-msg').textContent = 'Cole o código no campo abaixo.';
+  $('#l-cod').hidden = false;
 });
-$('#l-mold').addEventListener('change', (e) => { S.cfg.moldura = e.target.value; save(); rLook(); });
+$('#l-cod').addEventListener('input', () => { if (/<\/svg>/i.test($('#l-cod').value)) colaArte($('#l-cod').value); });
+$('#l-semarte').addEventListener('click', () => { delete S.cfg.arte; save(); pintaCena(); rLook(); });
+$('#l-img').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const url = URL.createObjectURL(f), im = new Image();
+  try {
+    im.src = url; await im.decode();
+    const r = Math.min(1, 1200 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(im.naturalWidth * r)); c.height = Math.max(1, Math.round(im.naturalHeight * r));
+    const g = c.getContext('2d'); g.fillStyle = '#F8F5EF'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+    poeArte(c.toDataURL('image/jpeg', 0.8));
+  } catch { $('#l-msg').textContent = 'Não consegui abrir esta imagem.'; }
+  URL.revokeObjectURL(url);
+});
 function rAjustes() {
   $('#a-eu').value = S.cfg.eu;
   $('#a-fech').value = S.cfg.fech || '';

@@ -45,6 +45,7 @@
         <div class="s" id="h-s"></div>
         <div class="s" id="h-ritmo" hidden></div>
       </div>
+      <button type="button" class="ico h-look" id="h-look" aria-label="Personalizar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19c0-8 6-14 14-14 0 8-6 14-14 14z"/><path d="M5 19l7-7"/></svg></button>
       </div>
       <div class="lanca" id="lanca">
       <form class="linha" id="lz-f" novalidate>
@@ -116,8 +117,9 @@
     <!-- MAIS -->
     <section class="tab" id="t-mais" hidden>
       <div id="m-menu">
-        <header class="top"><h1>Mais</h1><button type="button" class="pill" id="m-edit" aria-pressed="false">Editar</button></header>
+        <header class="top"><h1>Mais</h1></header>
         <nav class="menu" id="m-list" aria-label="Mais opções"></nav>
+        <details class="more outras" id="m-outras"><summary>Outras ferramentas</summary><nav class="menu" id="m-list2" aria-label="Outras ferramentas"></nav></details>
         <div class="src center" id="a-ver"></div>
       </div>
 
@@ -227,45 +229,6 @@
         <div class="empty glass" id="i-empty" hidden><div class="e-ic">🌱</div><b>Nada plantado ainda</b><button class="btn pri" type="button" data-iadd>Adicionar</button></div>
       </div>
 
-      <div class="pane" id="p-look" hidden>
-        <header class="top"><button class="ico" type="button" data-back aria-label="Voltar">‹</button><h1>Personalizar</h1></header>
-        <div class="card">
-          <h2 class="h">Cena</h2>
-          <div class="cenas" id="l-cenas"></div>
-        </div>
-        <div class="card">
-          <h2 class="h">Tema</h2>
-          <div class="seg" id="a-tema" role="radiogroup" aria-label="Tema">
-            <label><input type="radio" name="a-tema" value="auto"><span>Automático</span></label>
-            <label><input type="radio" name="a-tema" value="claro"><span>Claro</span></label>
-            <label><input type="radio" name="a-tema" value="escuro"><span>Escuro</span></label>
-          </div>
-        </div>
-        <div class="card">
-          <h2 class="h">Cor</h2>
-          <div class="swatches" id="l-cor" role="radiogroup" aria-label="Cor de destaque"></div>
-        </div>
-        <div class="card">
-          <ul class="abaslist">
-            <li><span>🌫️</span><span>Bosque ao fundo</span><span></span><input type="checkbox" class="tg" id="l-fundo" aria-label="Bosque ao fundo"></li>
-            <li><span>🍃</span><span>Movimento nas cenas</span><span></span><input type="checkbox" class="tg" id="l-mov" aria-label="Movimento nas cenas"></li>
-          </ul>
-        </div>
-        <div class="card">
-          <h2 class="h">Barra de abas</h2>
-          <ul class="abaslist" id="l-abas"></ul>
-        </div>
-        <div class="card">
-          <h2 class="h">Molduras</h2>
-          <div class="seg" id="l-mold" role="radiogroup" aria-label="Moldura">
-            <label><input type="radio" name="l-mold" value="circulo"><span>Círculo</span></label>
-            <label><input type="radio" name="l-mold" value="folha"><span>Folha</span></label>
-            <label><input type="radio" name="l-mold" value="polaroid"><span>Polaroid</span></label>
-          </div>
-          <div class="moldprev" id="l-mold-prev"></div>
-        </div>
-      </div>
-
       <div class="pane" id="p-aj" hidden>
         <header class="top"><button class="ico" type="button" data-back aria-label="Voltar">‹</button><h1>Ajustes</h1></header>
         <div class="card">
@@ -307,6 +270,36 @@
 </div>
 
 <nav class="tabs" id="tabs" aria-label="Abas"></nav>
+
+<!-- Personalizar -->
+<div class="dlg" id="d-look" hidden role="dialog" aria-modal="true" aria-label="Personalizar">
+  <div class="sheet">
+    <div class="sheet-h"><h2>Personalizar</h2><button class="ico" type="button" data-close aria-label="Fechar">×</button></div>
+    <div class="arte">
+      <textarea id="l-txt" rows="3" maxlength="600" placeholder="Descreva a sua arte: um farol na neblina, mar calmo, fim de tarde" aria-label="Descreva a sua arte"></textarea>
+      <div class="arte-ac">
+        <button class="btn pri" type="button" id="l-criar">1. Criar no Claude</button>
+        <button class="btn" type="button" id="l-colar">2. Colar a arte</button>
+      </div>
+      <p class="src">No Claude, copie o código que ele responder e volte aqui.</p>
+      <textarea id="l-cod" rows="3" placeholder="Cole aqui o código da arte" aria-label="Código da arte" autocapitalize="none" spellcheck="false" hidden></textarea>
+      <div class="arte-ac">
+        <label class="btn file">Usar uma imagem<input type="file" id="l-img" accept="image/*" hidden></label>
+        <button class="btn" type="button" id="l-semarte" hidden>Tirar</button>
+      </div>
+      <p class="msg" id="l-msg" role="status"></p>
+    </div>
+    <div class="seg" id="a-tema" role="radiogroup" aria-label="Tema">
+      <label><input type="radio" name="a-tema" value="auto"><span>Automático</span></label>
+      <label><input type="radio" name="a-tema" value="claro"><span>Claro</span></label>
+      <label><input type="radio" name="a-tema" value="escuro"><span>Escuro</span></label>
+    </div>
+    <div class="swatches" id="l-cor" role="radiogroup" aria-label="Cor de destaque"></div>
+    <label class="liga"><span>Arte ao fundo</span><input type="checkbox" class="tg" id="l-fundo"></label>
+    <label class="liga"><span>Movimento</span><input type="checkbox" class="tg" id="l-mov"></label>
+    <details class="more" id="l-prontas"><summary>Cenas prontas</summary><div class="cenas" id="l-cenas"></div></details>
+  </div>
+</div>
 
 <!-- Investimento -->
 <div class="dlg" id="d-inv" hidden role="dialog" aria-modal="true" aria-label="Investimento">
